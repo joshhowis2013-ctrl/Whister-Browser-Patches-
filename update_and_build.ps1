@@ -17,7 +17,7 @@ if ($Channel -eq "stable") {
     $BuildOutPath = "out\StableRelease"
     $ConfigFile = "$MyRepoDir\config\stable_args.gn"
 } else {
-    $TargetChromiumVersion = "refs/tags/160.0.8171.0"
+    $TargetChromiumVersion = "refs/tags/160.0.8195.7"
     $BuildOutPath = "out\BetaRelease"
     $ConfigFile = "$MyRepoDir\config\beta_args.gn"
 }
@@ -41,6 +41,24 @@ Write-Host ">>> Switching engine branch to $TargetChromiumVersion..." -Foregroun
 git fetch origin "$TargetChromiumVersion`:$TargetChromiumVersion" --no-tags
 git checkout $TargetChromiumVersion
 gclient sync --with_branch_heads --with_tags --jobs=4 --force --no-history
+if ($LASTEXITCODE -ne 0) {
+    throw "gclient sync failed. Ensure the network is available, then rerun the update script."
+}
+
+$GnVersionMatch = Select-String -Path "$ChromiumSrcDir\DEPS" `
+    -Pattern "'gn_version': 'git_revision:([0-9a-f]{40})'"
+if (-not $GnVersionMatch) {
+    throw "Could not determine the pinned GN revision from $ChromiumSrcDir\DEPS."
+}
+$ExpectedGnRevision = $GnVersionMatch.Matches[0].Groups[1].Value
+$GnExecutable = "$ChromiumSrcDir\buildtools\win\gn.exe"
+$GnVersion = & $GnExecutable --version
+if ($LASTEXITCODE -ne 0) {
+    throw "Unable to run the Chromium GN executable: $GnExecutable"
+}
+if ($GnVersion -notmatch [regex]::Escape($ExpectedGnRevision.Substring(0, 12))) {
+    throw "GN is out of sync ($GnVersion); Chromium requires $ExpectedGnRevision. Rerun gclient sync with network access."
+}
 
 
 # 4. APPLY LAYERED PATCH MODULES
@@ -52,9 +70,15 @@ $EnabledCommonPatchNames = @(
     "theme_native_top_bar.patch",
     "inject_whister_theme.patch",
     "theme_stock_settings.patch",
+    "degoogle_about_links.patch",
     "degoogle_stock_settings.patch",
+    "degoogle_ai_surfaces.patch",
+    "degoogle_signin_sync.patch",
+    "degoogle_duckduckgo_default.patch",
     "whister_customize_chrome.patch",
-    "whister_settings_page.patch"
+    "whister_settings_page.patch",
+    "whister_omnibox_bangs.patch",
+    "whister_vertical_tabs.patch"
 )
 if (-not $UseStockNewTab) {
     $EnabledCommonPatchNames += "whister_new_tab.patch"
@@ -108,6 +132,8 @@ if (Test-Path $CustomAssetsDir) {
     Write-Host ">>> Overwriting default logo assets and Windows binaries with Whister branding graphics..." -ForegroundColor Green
     # Copy all PNGs and the Windows .ico file directly over the defaults
     Copy-Item -Path "$CustomAssetsDir\*.*" -Destination $GoogleThemeDir -Force
+    Copy-Item -Path "$CustomAssetsDir\chromium.ico" `
+        -Destination "$GoogleThemeDir\win\chromium.ico" -Force
     Copy-Item -Path "$CustomAssetsDir\product_logo_32.png" `
         -Destination "$GoogleThemeDir\product_logo_32_beta.png" -Force
 
@@ -179,7 +205,10 @@ $UBlockBuildScript = Join-Path $MyRepoDir "prepare_ublock.ps1"
 
 # 6. GENERATE BUILD TARGET ARCHITECTURE FILES AND COMPILE
 Write-Host ">>> Running GN Build File Generator..." -ForegroundColor Cyan
-cmd /c "gn gen $BuildOutPath"
+& $GnExecutable gen $BuildOutPath
+if ($LASTEXITCODE -ne 0) {
+    throw "GN generation failed for $BuildOutPath."
+}
 
 Write-Host ">>> Launching Autoninja compiler..." -ForegroundColor Cyan
 cmd /c "autoninja -C $BuildOutPath mini_installer"

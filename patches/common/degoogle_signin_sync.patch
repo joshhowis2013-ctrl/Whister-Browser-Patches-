@@ -1,0 +1,96 @@
+diff --git a/chrome/browser/signin/account_consistency_mode_manager.cc b/chrome/browser/signin/account_consistency_mode_manager.cc
+index c41ff73f9e03c..b9ed82e5f2ed4 100644
+--- a/chrome/browser/signin/account_consistency_mode_manager.cc
++++ b/chrome/browser/signin/account_consistency_mode_manager.cc
+@@ -240,7 +240,7 @@ void AccountConsistencyModeManager::Shutdown() {
+ // static
+ void AccountConsistencyModeManager::RegisterProfilePrefs(
+     user_prefs::PrefRegistrySyncable* registry) {
+-  registry->RegisterBooleanPref(prefs::kSigninAllowedOnNextStartup, true);
++  registry->RegisterBooleanPref(prefs::kSigninAllowedOnNextStartup, false);
+   registry->RegisterBooleanPref(prefs::kSigninAllowedOnNextStartupCache, true);
+ }
+ 
+diff --git a/chrome/browser/signin/account_consistency_mode_manager_unittest.cc b/chrome/browser/signin/account_consistency_mode_manager_unittest.cc
+index a59e7907409d9..a1e0df7779c42 100644
+--- a/chrome/browser/signin/account_consistency_mode_manager_unittest.cc
++++ b/chrome/browser/signin/account_consistency_mode_manager_unittest.cc
+@@ -37,7 +37,7 @@ TEST(AccountConsistencyModeManagerTest, DefaultValue) {
+ #if BUILDFLAG(ENABLE_MIRROR)
+       signin::AccountConsistencyMethod::kMirror;
+ #elif BUILDFLAG(ENABLE_DICE_SUPPORT)
+-      signin::AccountConsistencyMethod::kDice;
++      signin::AccountConsistencyMethod::kDisabled;
+ #else
+ #error Either Dice or Mirror should be enabled
+ #endif
+@@ -73,12 +73,28 @@ std::unique_ptr<TestingProfile> BuildTestingProfile(bool is_new_profile) {
+ }
+ 
+ }  // namespace
++
++TEST(AccountConsistencyModeManagerTest, SigninDisallowedByDefault) {
++  content::BrowserTaskEnvironment task_environment;
++  TestingProfile::Builder profile_builder;
++  profile_builder.SetIsNewProfile(true);
++  std::unique_ptr<TestingProfile> profile = profile_builder.Build();
++
++  EXPECT_TRUE(profile->IsNewProfile());
++  EXPECT_FALSE(
++      profile->GetPrefs()->GetBoolean(prefs::kSigninAllowedOnNextStartup));
++  EXPECT_FALSE(profile->GetPrefs()->GetBoolean(prefs::kSigninAllowed));
++  EXPECT_EQ(signin::AccountConsistencyMethod::kDisabled,
++            AccountConsistencyModeManager::GetMethodForProfile(profile.get()));
++}
++
+ // Checks that changing the signin-allowed pref changes the Dice state on next
+ // startup.
+ TEST(AccountConsistencyModeManagerTest, SigninAllowedChangesDiceState) {
+   content::BrowserTaskEnvironment task_environment;
+   std::unique_ptr<TestingProfile> profile =
+       BuildTestingProfile(/*is_new_profile=*/false);
++  profile->GetPrefs()->SetBoolean(prefs::kSigninAllowedOnNextStartup, true);
+ 
+   {
+     // First startup.
+@@ -309,6 +325,7 @@ TEST(AccountConsistencyModeManagerTest, AllowBrowserSigninSwitch) {
+   content::BrowserTaskEnvironment task_environment;
+   std::unique_ptr<TestingProfile> profile =
+       BuildTestingProfile(/*is_new_profile=*/false);
++  profile->GetPrefs()->SetBoolean(prefs::kSigninAllowedOnNextStartup, true);
+   {
+     base::HistogramTester histogram_tester;
+     base::test::ScopedCommandLine scoped_command_line;
+@@ -353,6 +370,7 @@ TEST(AccountConsistencyModeManagerTest, DiceEnabledForNewProfiles) {
+   content::BrowserTaskEnvironment task_environment;
+   std::unique_ptr<TestingProfile> profile =
+       BuildTestingProfile(/*is_new_profile=*/false);
++  profile->GetPrefs()->SetBoolean(prefs::kSigninAllowedOnNextStartup, true);
+   AccountConsistencyModeManager manager(profile.get());
+   EXPECT_EQ(signin::AccountConsistencyMethod::kDice,
+             manager.GetAccountConsistencyMethod());
+@@ -364,9 +382,9 @@ TEST(AccountConsistencyModeManagerTest, DiceOnlyForRegularProfile) {
+   {
+     // Regular profile.
+     TestingProfile profile;
+-    EXPECT_TRUE(
++    EXPECT_FALSE(
+         AccountConsistencyModeManager::IsDiceEnabledForProfile(&profile));
+-    EXPECT_EQ(signin::AccountConsistencyMethod::kDice,
++    EXPECT_EQ(signin::AccountConsistencyMethod::kDisabled,
+               AccountConsistencyModeManager::GetMethodForProfile(&profile));
+     EXPECT_TRUE(
+         AccountConsistencyModeManager::ShouldBuildServiceForProfile(&profile));
+diff --git a/components/signin/internal/identity_manager/primary_account_manager.cc b/components/signin/internal/identity_manager/primary_account_manager.cc
+index f5c09327d8b25..f2aeb350e5def 100644
+--- a/components/signin/internal/identity_manager/primary_account_manager.cc
++++ b/components/signin/internal/identity_manager/primary_account_manager.cc
+@@ -329,7 +329,7 @@ void PrimaryAccountManager::RegisterProfilePrefs(PrefRegistrySimple* registry) {
+       prefs::kGoogleServicesSyncingUsernameMigratedToSignedIn, std::string());
+   registry->RegisterIntegerPref(prefs::kGoogleServicesSyncingUserMigrationType,
+                                 /*SyncToSigninMigrationType::kUnknown=*/0);
+-  registry->RegisterBooleanPref(prefs::kSigninAllowed, true);
++  registry->RegisterBooleanPref(prefs::kSigninAllowed, false);
+   registry->RegisterBooleanPref(prefs::kSignedInWithCredentialProvider, false);
+   registry->RegisterBooleanPref(prefs::kExplicitBrowserSignin, false);
+   registry->RegisterBooleanPref(prefs::kPrimaryAccountSetAfterSigninMigration,

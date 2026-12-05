@@ -1,9 +1,11 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.Win32;
 
 const int ManifestMaximumBytes = 64 * 1024;
 const string VersionPattern = @"^\d+\.\d+\.\d+\.\d+$";
@@ -19,6 +21,7 @@ if (!mutex.WaitOne(TimeSpan.Zero))
 
 try
 {
+    CleanupOldUpdaterExecutables(updaterDirectory);
     var config = LoadConfig(configPath);
     if (args.Contains("--check", StringComparer.OrdinalIgnoreCase) && !ShouldCheck(statePath, config.CheckIntervalHours))
     {
@@ -32,16 +35,24 @@ try
         return 0;
     }
 
+    var installDirectory = GetInstallDirectory();
     var installerPath = await DownloadInstallerAsync(manifest, updaterDirectory);
     VerifyAuthenticodeSignature(installerPath, config.TrustedSignerThumbprint);
 
-    WriteState(statePath);
-    await WaitForBrowserExitAsync();
-    Process.Start(new ProcessStartInfo(installerPath, "/S")
+    await CloseBrowserAndWaitAsync(installDirectory);
+    using var installer = Process.Start(new ProcessStartInfo(installerPath, "/S")
     {
         UseShellExecute = false,
-        WorkingDirectory = Path.GetDirectoryName(installerPath)!,
-    });
+        WorkingDirectory = installDirectory,
+    }) ?? throw new InvalidOperationException("The update installer could not be started.");
+    await installer.WaitForExitAsync();
+    if (installer.ExitCode != 0)
+    {
+        throw new InvalidOperationException(
+            $"The update installer exited with code {installer.ExitCode}.");
+    }
+
+    WriteState(statePath);
     return 0;
 }
 catch (Exception exception)
@@ -201,42 +212,89 @@ static void VerifyAuthenticodeSignature(string installerPath, string expectedThu
     }
 }
 
-static async Task WaitForBrowserExitAsync()
+static async Task WaitForBrowserExitAsync(string browserPath)
 {
-    var timeout = DateTimeOffset.UtcNow.AddHours(2);
-    while (IsWhisterBrowserRunning() && DateTimeOffset.UtcNow < timeout)
+    var timeout = DateTimeOffset.UtcNow.AddMinutes(2);
+    while (DateTimeOffset.UtcNow < timeout)
     {
-        await Task.Delay(TimeSpan.FromSeconds(15));
+        if (GetBrowserProcessIds(browserPath).Count == 0)
+        {
+            return;
+        }
+
+        await Task.Delay(TimeSpan.FromSeconds(2));
     }
 
-    if (IsWhisterBrowserRunning())
+    if (GetBrowserProcessIds(browserPath).Count > 0)
     {
-        throw new TimeoutException("Whister Browser did not close within two hours.");
+        throw new TimeoutException(
+            "Whister Browser did not close within two minutes. The update was not installed.");
     }
 }
 
-static bool IsWhisterBrowserRunning()
+static async Task CloseBrowserAndWaitAsync(string installDirectory)
 {
-    var whisterExecutable = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Programs", "Whister", "chrome.exe");
+    var browserPath = Path.GetFullPath(Path.Combine(installDirectory, "chrome.exe"));
+    var browserProcessIds = GetBrowserProcessIds(browserPath);
+    if (browserProcessIds.Count == 0)
+    {
+        return;
+    }
+
+    var processIdSet = browserProcessIds.Select(static id => (uint)id).ToHashSet();
+    var closeWindow = NativeMethods.CreateCloseWindowCallback(processIdSet);
+    if (!NativeMethods.EnumWindows(closeWindow, IntPtr.Zero))
+    {
+        throw new System.ComponentModel.Win32Exception(
+            Marshal.GetLastWin32Error(), "Could not request Whister Browser to close.");
+    }
+
+    await WaitForBrowserExitAsync(browserPath);
+}
+
+static string GetInstallDirectory()
+{
+    using var key = Registry.CurrentUser.OpenSubKey(@"Software\Whister");
+    var installDirectory = key?.GetValue("InstallDir") as string;
+    if (string.IsNullOrWhiteSpace(installDirectory))
+    {
+        throw new InvalidOperationException(
+            "The registered Whister installation directory is missing. Refusing to install a second copy.");
+    }
+
+    installDirectory = Path.GetFullPath(installDirectory);
+    if (!File.Exists(Path.Combine(installDirectory, "chrome.exe")))
+    {
+        throw new InvalidOperationException(
+            "The registered Whister installation could not be found. Refusing to install a second copy.");
+    }
+
+    return installDirectory;
+}
+
+static List<int> GetBrowserProcessIds(string expectedBrowserPath)
+{
+    var processIds = new List<int>();
 
     foreach (var process in Process.GetProcessesByName("chrome"))
     {
         try
         {
-            if (string.Equals(process.MainModule?.FileName, whisterExecutable, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(process.MainModule?.FileName, expectedBrowserPath,
+                StringComparison.OrdinalIgnoreCase))
             {
-                return true;
+                processIds.Add(process.Id);
             }
         }
         catch (InvalidOperationException)
         {
             // A process may exit while its executable path is being read.
         }
-        catch (System.ComponentModel.Win32Exception)
+        catch (System.ComponentModel.Win32Exception exception)
         {
-            // Ignore browser processes owned by another user or protected by Windows.
+            throw new InvalidOperationException(
+                $"Could not inspect a running Chrome process. Refusing to install an update: {exception.Message}",
+                exception);
         }
         finally
         {
@@ -244,7 +302,40 @@ static bool IsWhisterBrowserRunning()
         }
     }
 
-    return false;
+    return processIds;
+}
+
+static void CleanupOldUpdaterExecutables(string updaterDirectory)
+{
+    var currentExecutable = Environment.ProcessPath;
+    if (string.IsNullOrWhiteSpace(currentExecutable) ||
+        !Regex.IsMatch(Path.GetFileNameWithoutExtension(currentExecutable),
+            @"^WhisterUpdater-\d+\.\d+\.\d+\.\d+$", RegexOptions.CultureInvariant))
+    {
+        return;
+    }
+
+    foreach (var path in Directory.EnumerateFiles(updaterDirectory, "WhisterUpdater*.exe"))
+    {
+        if (string.Equals(Path.GetFullPath(path), Path.GetFullPath(currentExecutable),
+            StringComparison.OrdinalIgnoreCase))
+        {
+            continue;
+        }
+
+        try
+        {
+            File.Delete(path);
+        }
+        catch (IOException exception)
+        {
+            Console.Error.WriteLine($"Could not remove old updater '{path}': {exception.Message}");
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            Console.Error.WriteLine($"Could not remove old updater '{path}': {exception.Message}");
+        }
+    }
 }
 
 static int CompareVersions(string left, string right) =>
@@ -272,3 +363,43 @@ internal sealed record UpdateManifest(
     string Signature);
 
 internal sealed record InstallerInfo(string Url, string Sha256, long Size);
+
+internal static class NativeMethods
+{
+    private const uint WmClose = 0x0010;
+
+    internal static EnumWindowsProc CreateCloseWindowCallback(HashSet<uint> processIds) =>
+        (window, _) =>
+        {
+            if (IsWindowVisible(window))
+            {
+                GetWindowThreadProcessId(window, out var processId);
+                if (processIds.Contains(processId) &&
+                    !PostMessage(window, WmClose, IntPtr.Zero, IntPtr.Zero))
+                {
+                    Console.Error.WriteLine(
+                        $"Could not request Whister window {window} to close: {Marshal.GetLastWin32Error()}");
+                }
+            }
+
+            return true;
+        };
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool IsWindowVisible(IntPtr window);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    internal static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal delegate bool EnumWindowsProc(IntPtr window, IntPtr lParam);
+}

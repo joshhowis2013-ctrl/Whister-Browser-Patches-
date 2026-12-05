@@ -2,7 +2,7 @@
   "feedUrl": "https://beta-updates.whisterbrowser.com/win/beta/manifest.json",
   "channel": "beta",
   "currentVersion": "__APP_VERSION__",
-  "manifestPublicKeySpkiBase64": "",
-  "trustedSignerThumbprint": "",
+  "manifestPublicKeySpkiBase64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAER/BzceazFxEYinhGNHC/M3pCwz0C9zpJ+mYP1yi/4i7o3u/tIhlpvLyz/bMKy8/YhBG06j60GSNETTDGqtvdCA==",
+  "trustedSignerThumbprint": "3B894393C390A170FB05F76C648ECFBF70B94869",
   "checkIntervalHours": 24
 }

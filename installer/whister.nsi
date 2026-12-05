@@ -68,13 +68,11 @@ Section "Whister Browser" SecMain
   WriteRegStr HKCU "Software\Whister" "InstallDir" "$INSTDIR"
 
   CreateDirectory "$LOCALAPPDATA\Whister\Updater"
-  IfFileExists "$LOCALAPPDATA\Whister\Updater\WhisterUpdater.exe" updater_binary_present
   SetOutPath "$LOCALAPPDATA\Whister\Updater"
-  File "${STAGE}\WhisterUpdater.exe"
-updater_binary_present:
+  File /oname=WhisterUpdater-${APPVERSION}.exe "${STAGE}\WhisterUpdater.exe"
   SetOutPath "$LOCALAPPDATA\Whister\Updater"
   File "${STAGE}\updater-config.json"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Whister Browser Update" '"$LOCALAPPDATA\Whister\Updater\WhisterUpdater.exe" --check'
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Whister Browser Update" '"$LOCALAPPDATA\Whister\Updater\WhisterUpdater-${APPVERSION}.exe" --check'
 
   CreateDirectory "$SMPROGRAMS\Whister"
   CreateShortcut "$SMPROGRAMS\Whister\Whister.lnk" "$INSTDIR\chrome.exe"

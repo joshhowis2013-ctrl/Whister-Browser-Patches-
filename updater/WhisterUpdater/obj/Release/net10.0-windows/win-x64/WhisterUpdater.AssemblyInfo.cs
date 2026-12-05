@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("WhisterUpdater")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ece79eb247a0fadc249a0ddfa0280a5ab3a7cba6")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+47d33c1b8e39e6b845d1a3a95b588137cc244a72")]
 [assembly: System.Reflection.AssemblyProductAttribute("WhisterUpdater")]
 [assembly: System.Reflection.AssemblyTitleAttribute("WhisterUpdater")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

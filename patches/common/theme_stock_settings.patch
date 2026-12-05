@@ -1,7 +1,7 @@
 diff --git a/chrome/browser/resources/settings/settings_vars.css b/chrome/browser/resources/settings/settings_vars.css
 --- a/chrome/browser/resources/settings/settings_vars.css
 +++ b/chrome/browser/resources/settings/settings_vars.css
-@@ -24,2 +24,15 @@ html {
+@@ -24,1 +24,14 @@ html {
    --cr-radio-group-item-padding: 0;
 +  --settings-whister-accent-color: rgb(37, 99, 235);
 +  --settings-whister-accent-hover-color: rgb(29, 78, 216);
@@ -16,7 +16,6 @@ diff --git a/chrome/browser/resources/settings/settings_vars.css b/chrome/browse
 +  --color-settings-nav-menu-item-foreground: rgb(37, 54, 82);
 +  --color-settings-nav-menu-item-icon: rgb(42, 78, 126);
 +  --color-toolbar-search-field-text-color: white;
- }
 @@ -28,6 +41,19 @@ html {
  @media (prefers-color-scheme: dark) {
    html {

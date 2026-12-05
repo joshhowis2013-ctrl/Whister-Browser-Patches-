@@ -1,0 +1,38 @@
+diff --git a/chrome/browser/resources/settings/about_page/about_page.html.ts b/chrome/browser/resources/settings/about_page/about_page.html.ts
+--- a/chrome/browser/resources/settings/about_page/about_page.html.ts
++++ b/chrome/browser/resources/settings/about_page/about_page.html.ts
+@@ -60,12 +60,6 @@
+         <div role="alert" aria-live="polite"
+             .innerHTML="${this.getUpdateStatusMessage_()}">
+         </div>
+-        <a class="secondary" ?hidden="${!this.shouldShowLearnMoreLink_()}"
+-            target="_blank"
+-            href="https://support.google.com/chrome?p=update_error"
+-            aria-label="$i18nPolymer{aboutLearnMoreUpdatingErrors}">
+-          $i18n{learnMore}
+-        </a>
+       </div>
+       <span id="deprecationWarning" class="heading"
+           ?hidden="${!this.obsoleteSystemInfo_.obsolete}">
+diff --git a/chrome/browser/resources/settings/about_page/about_page_action_rows.html.ts b/chrome/browser/resources/settings/about_page/about_page_action_rows.html.ts
+--- a/chrome/browser/resources/settings/about_page/about_page_action_rows.html.ts
++++ b/chrome/browser/resources/settings/about_page/about_page_action_rows.html.ts
+@@ -31,5 +31,2 @@
+ </if>
+-<cr-link-row class="hr" id="help" @click="${this.onHelpClick_}"
+-    label="$i18n{aboutGetHelpUsingChrome}" external>
+-</cr-link-row>
+ <if expr="_google_chrome">
+diff --git a/chrome/browser/resources/settings/about_page/about_page.ts b/chrome/browser/resources/settings/about_page/about_page.ts
+--- a/chrome/browser/resources/settings/about_page/about_page.ts
++++ b/chrome/browser/resources/settings/about_page/about_page.ts
+@@ -236,3 +236,3 @@
+-  protected onHelpClick_() {
++  private onHelpClick_() {
+      this.aboutBrowserProxy_.openHelpPage();
+    }
+@@ -254,3 +254,3 @@
+-  protected shouldShowLearnMoreLink_(): boolean {
++  private shouldShowLearnMoreLink_(): boolean {
+      return this.currentUpdateStatusEvent_!.status === UpdateStatus.FAILED;
+    }

@@ -43,9 +43,13 @@ completion until those pages perform their own work.
 ## Beta auto-updates
 
 The packaged installer includes a per-user updater that checks the Cloudflare
-beta feed at logon. It refuses to install an update until all browser windows
-close, and verifies both the signed manifest and the Authenticode
-signature of the installer.
+beta feed at logon. After verifying an update, it requests a graceful close of
+Whister's browser windows and aborts if the browser has not exited within two
+minutes. It installs into the registered Whister directory and refuses to
+create a second copy if that installation cannot be found. Both the signed
+manifest and the installer's Authenticode signature are verified.
+An older install without the registered directory must be updated once with the
+full Whister installer before background updates can safely target it.
 
 Before creating the first release, acquire an Authenticode certificate, then set
 its SHA-1 thumbprint in `updater\WhisterUpdater\updater-config.json` and create

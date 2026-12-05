@@ -1,0 +1,119 @@
+diff --git a/chrome/browser/autocomplete/search_provider_unittest.cc b/chrome/browser/autocomplete/search_provider_unittest.cc
+index be9e904669cb5..510079ffb3634 100644
+--- a/chrome/browser/autocomplete/search_provider_unittest.cc
++++ b/chrome/browser/autocomplete/search_provider_unittest.cc
+@@ -879,6 +879,35 @@ TEST_F(SearchProviderTest, HonorPreventInlineAutocomplete) {
+   EXPECT_TRUE(provider_->matches()[0].allowed_to_be_default_match);
+ }
+ 
++TEST_F(SearchProviderTest, BangSearchRoutesDirectlyToYouTube) {
++  QueryForInput(u"!YT cats & dogs", false, false);
++
++  ASSERT_EQ(1u, provider_->matches().size());
++  EXPECT_EQ(omnibox::AutocompleteMatchType::kSearchWhatYouTyped,
++            provider_->matches()[0].type);
++  EXPECT_EQ(GURL("https://www.youtube.com/results?search_query=cats+%26+dogs"),
++            provider_->matches()[0].destination_url);
++  EXPECT_TRUE(provider_->done());
++}
++
++TEST_F(SearchProviderTest, BangPrefixDoesNotQueryDefaultSearchProvider) {
++  QueryForInput(u"!yt", false, false);
++
++  ASSERT_EQ(1u, provider_->matches().size());
++  EXPECT_EQ(GURL("https://www.youtube.com/"),
++            provider_->matches()[0].destination_url);
++  EXPECT_TRUE(provider_->done());
++}
++
++TEST_F(SearchProviderTest, BangSearchSupportsOtherCuratedDestinations) {
++  QueryForInput(u"!gh chromium", false, false);
++
++  ASSERT_EQ(1u, provider_->matches().size());
++  EXPECT_EQ(GURL("https://github.com/search?q=chromium"),
++            provider_->matches()[0].destination_url);
++  EXPECT_TRUE(provider_->done());
++}
++
+ // Issues a query that matches the registered keyword and makes sure history
+ // is queried as well as URLFetchers getting created.
+ TEST_F(SearchProviderTest, QueryKeywordProvider) {
+diff --git a/components/omnibox/browser/search_provider.cc b/components/omnibox/browser/search_provider.cc
+index 19059b907ef60..b6cfeb75e90d2 100644
+--- a/components/omnibox/browser/search_provider.cc
++++ b/components/omnibox/browser/search_provider.cc
+@@ -103,6 +103,49 @@ bool HasMultipleWords(const std::u16string& text) {
+   return false;
+ }
+ 
++std::optional<GURL> GetBangDestination(const std::u16string& text) {
++  const size_t separator = text.find_first_of(u" \t\r\n");
++  const size_t bang_end =
++      separator == std::u16string::npos ? text.size() : separator;
++  if (text.empty() || text[0] != u'!' || bang_end <= 1) {
++    return std::nullopt;
++  }
++
++  const std::string bang =
++      base::ToLowerASCII(base::UTF16ToUTF8(text.substr(1, bang_end - 1)));
++  const size_t query_start =
++      separator == std::u16string::npos
++          ? std::u16string::npos
++          : text.find_first_not_of(u" \t\r\n", separator);
++  std::string search_url;
++  std::string home_url;
++  if (bang == "yt") {
++    search_url = "https://www.youtube.com/results?search_query=";
++    home_url = "https://www.youtube.com/";
++  } else if (bang == "g") {
++    search_url = "https://www.google.com/search?q=";
++    home_url = "https://www.google.com/";
++  } else if (bang == "w") {
++    search_url = "https://en.wikipedia.org/w/index.php?search=";
++    home_url = "https://en.wikipedia.org/";
++  } else if (bang == "gh") {
++    search_url = "https://github.com/search?q=";
++    home_url = "https://github.com/";
++  } else if (bang == "r") {
++    search_url = "https://www.reddit.com/search/?q=";
++    home_url = "https://www.reddit.com/";
++  } else {
++    return std::nullopt;
++  }
++
++  if (query_start == std::u16string::npos) {
++    return GURL(home_url);
++  }
++
++  const std::string query = base::UTF16ToUTF8(text.substr(query_start));
++  return GURL(search_url + base::EscapeQueryParamValue(query, true));
++}
++
+ bool ShouldOnlyShowVerbatimMatches(const AutocompleteInput& input) {
+ #if BUILDFLAG(IS_IOS)
+   const bool has_lens_inputs_in_composebox =
+@@ -341,6 +384,24 @@ void SearchProvider::Start(const AutocompleteInput& input,
+ 
+   input_ = input;
+ 
++  const std::optional<GURL> bang_destination =
++      keyword_provider == nullptr ? GetBangDestination(input_.text())
++                                  : std::nullopt;
++  if (bang_destination) {
++    StopSuggest();
++    ClearAllResults();
++    raw_default_history_results_.clear();
++    raw_keyword_history_results_.clear();
++    transformed_default_history_results_.clear();
++    transformed_keyword_history_results_.clear();
++    UpdateMatches();
++    DCHECK(!matches_.empty());
++    if (!matches_.empty()) {
++      matches_.front().destination_url = *bang_destination;
++    }
++    return;
++  }
++
+   // Don't search the history database for on-focus inputs, Lens, or compose
+   // searchboxes. On-focus inputs should only be used to warm up the suggest
+   // server; and Lens searchboxes do not show suggestions from the history

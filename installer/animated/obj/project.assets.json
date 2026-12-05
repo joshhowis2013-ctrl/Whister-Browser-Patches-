@@ -80,7 +80,7 @@
     "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages": {}
   },
   "project": {
-    "version": "160.0.8157",
+    "version": "160.0.8171",
     "restore": {
       "projectUniqueName": "C:\\whister-browser\\installer\\animated\\WhisterAnimatedInstaller.csproj",
       "projectName": "WhisterAnimatedSetup",

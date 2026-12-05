@@ -1,5 +1,9 @@
 const manifestKey = "win/beta/manifest.json";
 const installerPattern = /^win\/beta\/WhisterSetup-\d+\.\d+\.\d+\.\d+\.exe$/;
+const cookieListKey = "filters/whister-cookie-notices.txt";
+const uassetsLicenseKey = "filters/uassets-license.txt";
+const cookieListSource =
+  "https://ublockorigin.github.io/uAssets/filters/annoyances-cookies.txt";
 
 export default {
   async fetch(request, env) {
@@ -14,7 +18,12 @@ export default {
       return indexResponse(request, env);
     }
 
-    if (key !== manifestKey && !installerPattern.test(key)) {
+    if (
+      key !== manifestKey &&
+      key !== cookieListKey &&
+      key !== uassetsLicenseKey &&
+      !installerPattern.test(key)
+    ) {
       return new Response("Not found", { status: 404 });
     }
 
@@ -28,13 +37,45 @@ export default {
     headers.set("ETag", object.httpEtag);
     headers.set(
       "Cache-Control",
-      key === manifestKey ? "no-store" : "public, max-age=31536000, immutable",
+      key === manifestKey
+        ? "no-store"
+        : key === cookieListKey || key === uassetsLicenseKey
+          ? "public, max-age=3600"
+          : "public, max-age=31536000, immutable",
     );
     headers.set(
       "Content-Type",
-      key === manifestKey ? "application/json; charset=utf-8" : "application/vnd.microsoft.portable-executable",
+      key === manifestKey
+        ? "application/json; charset=utf-8"
+        : key === cookieListKey || key === uassetsLicenseKey
+          ? "text/plain; charset=utf-8"
+          : "application/vnd.microsoft.portable-executable",
     );
     return new Response(request.method === "HEAD" ? null : object.body, { headers });
+  },
+
+  async scheduled(_controller, env) {
+    const response = await fetch(cookieListSource);
+    if (!response.ok) {
+      throw new Error(`Cookie filter source returned HTTP ${response.status}`);
+    }
+
+    const body = await response.arrayBuffer();
+    if (body.byteLength === 0) {
+      throw new Error("Cookie filter source returned an empty list");
+    }
+    const header = new TextDecoder().decode(body.slice(0, 4096));
+    if (!header.includes("! Title:") || !header.includes("! License:")) {
+      throw new Error("Cookie filter source is missing its title or license header");
+    }
+
+    await env.UPDATES.put(cookieListKey, body, {
+      httpMetadata: { contentType: "text/plain; charset=utf-8" },
+      customMetadata: {
+        source: cookieListSource,
+        updatedAt: new Date().toISOString(),
+      },
+    });
   },
 };
 

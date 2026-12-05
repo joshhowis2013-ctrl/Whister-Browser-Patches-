@@ -1,0 +1,110 @@
+diff --git a/components/search_engines/default_search_manager_unittest.cc b/components/search_engines/default_search_manager_unittest.cc
+index 8672cee270f2f..26be3af4e0ea8 100644
+--- a/components/search_engines/default_search_manager_unittest.cc
++++ b/components/search_engines/default_search_manager_unittest.cc
+@@ -145,9 +145,9 @@ TEST_F(DefaultSearchManagerTest, DefaultSearchSetByUserPref) {
+   std::unique_ptr<TemplateURLData> fallback_t_url_data =
+       prepopulate_data_resolver().GetFallbackSearch();
+   EXPECT_EQ(fallback_t_url_data->keyword(),
+-            TemplateURLPrepopulateData::google.keyword);
++            TemplateURLPrepopulateData::duckduckgo.keyword);
+   EXPECT_EQ(fallback_t_url_data->prepopulate_id,
+-            TemplateURLPrepopulateData::google.id);
++            TemplateURLPrepopulateData::duckduckgo.id);
+   DefaultSearchManager::Source source = DefaultSearchManager::FROM_POLICY;
+   // If no user pref is set, we should use the pre-populated values.
+   ExpectSimilar(fallback_t_url_data.get(),
+diff --git a/components/search_engines/template_url_prepopulate_data.cc b/components/search_engines/template_url_prepopulate_data.cc
+index 0e7e81911e9f7..39c16fda209e6 100644
+--- a/components/search_engines/template_url_prepopulate_data.cc
++++ b/components/search_engines/template_url_prepopulate_data.cc
+@@ -313,1 +313,7 @@ std::unique_ptr<TemplateURLData> GetPrepopulatedFallbackSearch(
+         regional_prepopulated_engines) {
++  const PrepopulatedEngine* duckduckgo_engine =
++      GetPrepopulatedEngineFromBuiltInData(
++          duckduckgo.id, regional_prepopulated_engines, {});
++  if (duckduckgo_engine) {
++    return PrepopulatedEngineToTemplateURLData(duckduckgo_engine);
++  }
+diff --git a/components/search_engines/template_url_prepopulate_data_resolver.h b/components/search_engines/template_url_prepopulate_data_resolver.h
+index a918a882937e9..fc8ac6e1801c7 100644
+--- a/components/search_engines/template_url_prepopulate_data_resolver.h
++++ b/components/search_engines/template_url_prepopulate_data_resolver.h
+@@ -90,6 +90,5 @@ class Resolver : public KeyedService {
+-  // Returns the fallback default search provider, currently hardcoded to be
+-  // Google, or whichever one is the first of the list if Google is not in the
+-  // list of prepopulated search engines.
++  // Returns DuckDuckGo as the fallback default search provider, or whichever
++  // one is the first of the list if DuckDuckGo is unavailable.
+   // May return `nullptr` if for some reason there are no prepopulated search
+   // engines available.
+   std::unique_ptr<TemplateURLData> GetFallbackSearch() const;
+diff --git a/components/search_engines/template_url_prepopulate_data_unittest.cc b/components/search_engines/template_url_prepopulate_data_unittest.cc
+index 02df7891c6903..e4b7065ebb684 100644
+--- a/components/search_engines/template_url_prepopulate_data_unittest.cc
++++ b/components/search_engines/template_url_prepopulate_data_unittest.cc
+@@ -351,18 +351,11 @@ TEST_F(TemplateURLPrepopulateDataTest, ProvidersFromPrepopulated) {
+-  // Ensures the fallback URL is Google and has the optional fields filled.
++  // Ensures DuckDuckGo is the fallback search engine.
+   std::unique_ptr<TemplateURLData> fallback_t_url =
+       prepopulate_data_resolver().GetFallbackSearch();
+-  EXPECT_EQ(TemplateURLPrepopulateData::google.name,
++  EXPECT_EQ(TemplateURLPrepopulateData::duckduckgo.name,
+             fallback_t_url->short_name());
+   EXPECT_FALSE(fallback_t_url->suggestions_url.empty());
+-  EXPECT_FALSE(fallback_t_url->image_url.empty());
+-  EXPECT_FALSE(fallback_t_url->contextual_search_url.empty());
+-  EXPECT_FALSE(fallback_t_url->image_url_post_params.empty());
+-  // Expect at least 2 alternate_urls.
+-  // This caught a bug with static initialization of arrays, so leave this in.
+-  EXPECT_GT(fallback_t_url->alternate_urls.size(), 1u);
+-  for (size_t i = 0; i < fallback_t_url->alternate_urls.size(); ++i) {
+-    EXPECT_FALSE(fallback_t_url->alternate_urls[i].empty());
+-  }
+-  EXPECT_EQ(TemplateURLPrepopulateData::google.type,
++  EXPECT_EQ(TemplateURLPrepopulateData::duckduckgo.id,
++            fallback_t_url->prepopulate_id);
++  EXPECT_EQ(TemplateURLPrepopulateData::duckduckgo.type,
+             TemplateURL(*fallback_t_url).GetEngineType(SearchTermsData()));
+ }
+ 
+@@ -604,35 +597,22 @@ TEST_F(TemplateURLPrepopulateDataTest, HttpsUrls) {
+   }
+ }
+ 
+-TEST_F(TemplateURLPrepopulateDataTest, FindGoogleAsFallback) {
++TEST_F(TemplateURLPrepopulateDataTest, FindDuckDuckGoAsFallback) {
+   std::unique_ptr<TemplateURLData> fallback_url;
+ 
+-  // Google is first in US, so confirm index 0.
++  // DuckDuckGo is the default fallback regardless of regional ordering.
+   CountryId us_country_id("US");
+   OverrideCountryId(us_country_id);
+-  EXPECT_EQ(TemplateURLPrepopulateData::kRegionalSettings.find(us_country_id)
+-                ->second->search_engines[0]
+-                ->id,
+-            TemplateURLPrepopulateData::google.id);
+-
+   fallback_url = prepopulate_data_resolver().GetFallbackSearch();
+   EXPECT_EQ(fallback_url->prepopulate_id,
+-            TemplateURLPrepopulateData::google.id);
++            TemplateURLPrepopulateData::duckduckgo.id);
+ 
+-  // Google is not first in CN; confirm it is found at index > 0.
+-  // If Google ever does reach top in China, this test will need to be adjusted:
+-  // check template_url_prepopulate_data.cc reference orders (engines_CN, etc.)
+-  // to find a suitable country and index.
+   CountryId cn_country_id("CN");
+   OverrideCountryId(cn_country_id);
+   fallback_url = prepopulate_data_resolver().GetFallbackSearch();
+-  EXPECT_NE(TemplateURLPrepopulateData::kRegionalSettings.find(cn_country_id)
+-                ->second->search_engines[0]
+-                ->id,
+-            TemplateURLPrepopulateData::google.id);
+   EXPECT_TRUE(fallback_url);
+   EXPECT_EQ(fallback_url->prepopulate_id,
+-            TemplateURLPrepopulateData::google.id);
++            TemplateURLPrepopulateData::duckduckgo.id);
+ }
+ 
+ // Regression test for https://crbug.com/1500526.

@@ -25,7 +25,7 @@ if ($baseUri.Scheme -ne "https" -or $baseUri.Host -ne "beta-updates.whisterbrows
     throw "BaseUrl must use https://beta-updates.whisterbrowser.com."
 }
 
-$installerName = Split-Path $InstallerPath -Leaf
+$installerName = "WhisterSetup-$Version.exe"
 $installerUrl = "$($BaseUrl.TrimEnd('/'))/$installerName"
 $publishedAt = [DateTimeOffset]::UtcNow.ToString("O")
 $hash = (Get-FileHash $InstallerPath -Algorithm SHA256).Hash.ToLowerInvariant()

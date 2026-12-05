@@ -338,6 +338,19 @@
 		],
 		"supportURL": "https://github.com/uBlockOrigin/uAssets"
 	},
+	"whister-cookies": {
+		"content": "filters",
+		"group": "annoyances",
+		"group2": "cookies",
+		"parent": "Whister",
+		"title": "Whister - Cookie Notices",
+		"tags": "annoyances cookies",
+		"contentURL": [
+			"https://beta-updates.whisterbrowser.com/filters/whister-cookie-notices.txt",
+			"https://ublockorigin.github.io/uAssets/filters/annoyances-cookies.txt"
+		],
+		"supportURL": "https://github.com/uBlockOrigin/uAssets"
+	},
 	"adguard-social": {
 		"content": "filters",
 		"group": "annoyances",

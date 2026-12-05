@@ -1,60 +1,102 @@
 diff --git a/chrome/browser/ui/color/chrome_color_mixer.cc b/chrome/browser/ui/color/chrome_color_mixer.cc
-index 460e9aedab486..314d2e894c7d6 100644
+index 460e9aedab486..c78b492f4f916 100644
 --- a/chrome/browser/ui/color/chrome_color_mixer.cc
 +++ b/chrome/browser/ui/color/chrome_color_mixer.cc
-@@ -849,6 +849,27 @@ void AddChromeColorMixer(ui::ColorProvider* provider,
+@@ -849,6 +849,35 @@ void AddChromeColorMixer(ui::ColorProvider* provider,
    mixer[kColorToolbarText] = {kColorToolbarTextDefault};
    mixer[kColorToolbarTextDefault] = {dark_mode ? SK_ColorWHITE
                                                 : gfx::kGoogleGrey800};
-+  if (dark_mode) {
-+    mixer[kColorToolbar] = {SkColorSetRGB(0x08, 0x19, 0x2d)};
-+    mixer[kColorToolbarText] = {SkColorSetRGB(0xe2, 0xe8, 0xf0)};
-+    mixer[kColorToolbarButtonIcon] = {SkColorSetRGB(0xc9, 0xdd, 0xf5)};
-+    mixer[kColorToolbarButtonIconHovered] = {SK_ColorWHITE};
-+    mixer[kColorToolbarSeparator] = {SkColorSetRGB(0x2b, 0x4c, 0x70)};
-+    mixer[kColorToolbarContentAreaSeparator] = {
-+        SkColorSetRGB(0x1d, 0x3a, 0x59)};
-+    mixer[kColorLocationBarBackground] = {SkColorSetRGB(0x12, 0x2d, 0x4a)};
-+    mixer[kColorLocationBarBackgroundHovered] = {
-+        SkColorSetRGB(0x18, 0x3a, 0x5d)};
-+    mixer[kColorLocationBarBorder] = {SkColorSetRGB(0x4d, 0xa3, 0xff)};
-+    mixer[kColorLocationBarBorderOpaque] = {SkColorSetRGB(0x4d, 0xa3, 0xff)};
-+    mixer[kColorOmniboxResultsBackground] = {SkColorSetRGB(0x0f, 0x25, 0x3e)};
-+    mixer[kColorTabBackgroundInactiveFrameActive] = {
-+        SkColorSetRGB(0x0b, 0x21, 0x3a)};
-+    mixer[kColorTabForegroundInactiveFrameActive] = {
-+        SkColorSetRGB(0xc0, 0xd5, 0xed)};
-+    mixer[kColorTabBackgroundActiveFrameActive] = {SkColorSetRGB(0x17, 0x3b, 0x61)};
-+    mixer[kColorTabForegroundActiveFrameActive] = {SkColorSetRGB(0xe2, 0xe8, 0xf0)};
-+  }
++  mixer[ui::kColorFrameActive] = {SkColorSetRGB(0x10, 0x24, 0x3a)};
++  mixer[ui::kColorFrameInactive] = {SkColorSetRGB(0x0b, 0x1a, 0x2b)};
++  mixer[kColorToolbar] = {SkColorSetRGB(0x0d, 0x1d, 0x31)};
++  mixer[kColorToolbarText] = {SkColorSetRGB(0xec, 0xf5, 0xff)};
++  mixer[kColorToolbarButtonIcon] = {SkColorSetRGB(0xd0, 0xe5, 0xf7)};
++  mixer[kColorToolbarButtonIconHovered] = {SK_ColorWHITE};
++  mixer[kColorToolbarSeparator] = {SkColorSetRGB(0x2a, 0x49, 0x68)};
++  mixer[kColorToolbarContentAreaSeparator] = {SkColorSetRGB(0x25, 0x4a, 0x6b)};
++  mixer[kColorLocationBarBackground] = {SkColorSetRGB(0x17, 0x36, 0x54)};
++  mixer[kColorLocationBarBackgroundHovered] = {SkColorSetRGB(0x1d, 0x43, 0x65)};
++  mixer[kColorLocationBarBorder] = {SkColorSetRGB(0x42, 0xd9, 0xd0)};
++  mixer[kColorLocationBarBorderOpaque] = {SkColorSetRGB(0x42, 0xd9, 0xd0)};
++  mixer[kColorOmniboxResultsBackground] = {SkColorSetRGB(0x10, 0x27, 0x40)};
++  mixer[kColorTabBackgroundInactiveFrameActive] = {
++      SkColorSetRGB(0x13, 0x29, 0x43)};
++  mixer[kColorTabBackgroundInactiveFrameInactive] = {
++      SkColorSetRGB(0x13, 0x29, 0x43)};
++  mixer[kColorTabForegroundInactiveFrameActive] = {
++      SkColorSetRGB(0xc6, 0xd9, 0xee)};
++  mixer[kColorTabForegroundInactiveFrameInactive] = {
++      SkColorSetRGB(0xc6, 0xd9, 0xee)};
++  mixer[kColorTabBackgroundActiveFrameActive] = {
++      dark_mode ? SkColorSetRGB(0x2a, 0x77, 0xf1)
++                : SkColorSetRGB(0x21, 0x64, 0xd8)};
++  mixer[kColorTabBackgroundActiveFrameInactive] = {
++      dark_mode ? SkColorSetRGB(0x2a, 0x77, 0xf1)
++                : SkColorSetRGB(0x21, 0x64, 0xd8)};
++  mixer[kColorTabForegroundActiveFrameActive] = {SK_ColorWHITE};
++  mixer[kColorTabForegroundActiveFrameInactive] = {SK_ColorWHITE};
    mixer[kColorToolbarTextDisabled] = {kColorToolbarTextDisabledDefault};
    mixer[kColorToolbarTextDisabledDefault] =
        ui::SetAlpha(kColorToolbarText, gfx::kDisabledControlAlpha);
 diff --git a/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc b/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
-index 697d33f5abdc6..ab071e31f78e5 100644
+index 697d33f5abdc6..1a81f4c7eec6e 100644
 --- a/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
 +++ b/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
-@@ -346,4 +346,23 @@ void AddNativeChromeColorMixer(ui::ColorProvider* provider,
+@@ -346,4 +346,39 @@ void AddNativeChromeColorMixer(ui::ColorProvider* provider,
    } else {
      AddNativeNonHighContrastColors(mixer, key);
    }
-+  if (key.color_mode == ui::ColorProviderKey::ColorMode::kDark &&
-+      key.contrast_mode != ui::ColorProviderKey::ContrastMode::kHigh) {
-+    mixer[kColorToolbar] = {SkColorSetRGB(0x08, 0x19, 0x2d)};
-+    mixer[kColorToolbarText] = {SkColorSetRGB(0xe2, 0xe8, 0xf0)};
-+    mixer[kColorToolbarButtonIcon] = {SkColorSetRGB(0xc9, 0xdd, 0xf5)};
++  if (key.contrast_mode != ui::ColorProviderKey::ContrastMode::kHigh) {
++    mixer[ui::kColorFrameActive] = {SkColorSetRGB(0x10, 0x24, 0x3a)};
++    mixer[ui::kColorFrameInactive] = {SkColorSetRGB(0x0b, 0x1a, 0x2b)};
++    mixer[kColorToolbar] = {SkColorSetRGB(0x0d, 0x1d, 0x31)};
++    mixer[kColorToolbarText] = {SkColorSetRGB(0xec, 0xf5, 0xff)};
++    mixer[kColorToolbarButtonIcon] = {SkColorSetRGB(0xd0, 0xe5, 0xf7)};
 +    mixer[kColorToolbarButtonIconHovered] = {SK_ColorWHITE};
-+    mixer[kColorToolbarSeparator] = {SkColorSetRGB(0x2b, 0x4c, 0x70)};
-+    mixer[kColorLocationBarBackground] = {SkColorSetRGB(0x12, 0x2d, 0x4a)};
++    mixer[kColorToolbarSeparator] = {SkColorSetRGB(0x2a, 0x49, 0x68)};
++    mixer[kColorToolbarContentAreaSeparator] = {
++        SkColorSetRGB(0x25, 0x4a, 0x6b)};
++    mixer[kColorLocationBarBackground] = {SkColorSetRGB(0x17, 0x36, 0x54)};
 +    mixer[kColorLocationBarBackgroundHovered] = {
-+        SkColorSetRGB(0x18, 0x3a, 0x5d)};
-+    mixer[kColorLocationBarBorder] = {SkColorSetRGB(0x4d, 0xa3, 0xff)};
-+    mixer[kColorOmniboxResultsBackground] = {SkColorSetRGB(0x0f, 0x25, 0x3e)};
++        SkColorSetRGB(0x1d, 0x43, 0x65)};
++    mixer[kColorLocationBarBorder] = {SkColorSetRGB(0x42, 0xd9, 0xd0)};
++    mixer[kColorLocationBarBorderOpaque] = {SkColorSetRGB(0x42, 0xd9, 0xd0)};
++    mixer[kColorOmniboxResultsBackground] = {SkColorSetRGB(0x10, 0x27, 0x40)};
 +    mixer[kColorTabBackgroundInactiveFrameActive] = {
-+        SkColorSetRGB(0x0b, 0x21, 0x3a)};
++        SkColorSetRGB(0x13, 0x29, 0x43)};
++    mixer[kColorTabBackgroundInactiveFrameInactive] = {
++        SkColorSetRGB(0x13, 0x29, 0x43)};
 +    mixer[kColorTabForegroundInactiveFrameActive] = {
-+        SkColorSetRGB(0xc0, 0xd5, 0xed)};
-+    mixer[kColorTabBackgroundActiveFrameActive] = {SkColorSetRGB(0x17, 0x3b, 0x61)};
-+    mixer[kColorTabForegroundActiveFrameActive] = {SkColorSetRGB(0xe2, 0xe8, 0xf0)};
++        SkColorSetRGB(0xc6, 0xd9, 0xee)};
++    mixer[kColorTabForegroundInactiveFrameInactive] = {
++        SkColorSetRGB(0xc6, 0xd9, 0xee)};
++    mixer[kColorTabBackgroundActiveFrameActive] = {
++        key.color_mode == ui::ColorProviderKey::ColorMode::kDark
++            ? SkColorSetRGB(0x2a, 0x77, 0xf1)
++            : SkColorSetRGB(0x21, 0x64, 0xd8)};
++    mixer[kColorTabBackgroundActiveFrameInactive] = {
++        key.color_mode == ui::ColorProviderKey::ColorMode::kDark
++            ? SkColorSetRGB(0x2a, 0x77, 0xf1)
++            : SkColorSetRGB(0x21, 0x64, 0xd8)};
++    mixer[kColorTabForegroundActiveFrameActive] = {SK_ColorWHITE};
++    mixer[kColorTabForegroundActiveFrameInactive] = {SK_ColorWHITE};
 +  }
  }
+diff --git a/chrome/browser/ui/tabs/tab_style.cc b/chrome/browser/ui/tabs/tab_style.cc
+index 52d26ae7db69e..09d27e802ae20 100644
+--- a/chrome/browser/ui/tabs/tab_style.cc
++++ b/chrome/browser/ui/tabs/tab_style.cc
+@@ -95,11 +95,11 @@ int TabStyle::GetMinimumInactiveWidth() const {
+ }
+ 
+ int TabStyle::GetTopCornerRadius() const {
+-  return 10;
++  return 14;
+ }
+ 
+ int TabStyle::GetBottomCornerRadius() const {
+-  return 12;
++  return 14;
+ }
+ 
+ int TabStyle::GetBottomExtensionWidth() const {

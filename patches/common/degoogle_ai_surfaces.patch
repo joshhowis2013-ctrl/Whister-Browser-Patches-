@@ -1,0 +1,108 @@
+diff --git a/chrome/browser/ui/webui/new_tab_page/core/ntp_load_time_data.cc b/chrome/browser/ui/webui/new_tab_page/core/ntp_load_time_data.cc
+index 32d583fd890be..a78d9805213b5 100644
+--- a/chrome/browser/ui/webui/new_tab_page/core/ntp_load_time_data.cc
++++ b/chrome/browser/ui/webui/new_tab_page/core/ntp_load_time_data.cc
+@@ -611,16 +611,10 @@ base::DictValue BuildLoadTimeData(Profile* profile,
+   auto* service = AimEligibilityServiceFactory::GetForProfile(profile);
+   bool aim_eligible = service && service->IsAimEligible();
+ 
+-  dict.Set("searchboxShowComposeEntrypoint",
+-           (aim_eligible || ntp_composebox::IsNtpComposeboxEnabled(profile)));
++  dict.Set("searchboxShowComposeEntrypoint", false);
+ 
+-  dict.Set("ntpRealboxDynamicAiModeButton",
+-           ntp_realbox::IsNtpRealboxNextEnabled(profile) &&
+-               base::FeatureList::IsEnabled(
+-                   ntp_realbox::kNtpRealboxDynamicAiModeButton));
+-  dict.Set("ntpRealboxDynamicAiModeButtonPreventEarlyPaint",
+-           base::FeatureList::IsEnabled(
+-               ntp_realbox::kNtpRealboxDynamicAiModeButtonPreventEarlyPaint));
++  dict.Set("ntpRealboxDynamicAiModeButton", false);
++  dict.Set("ntpRealboxDynamicAiModeButtonPreventEarlyPaint", false);
+ 
+   if (ntp_realbox::IsNtpRealboxNextEnabled(profile)) {
+     if (base::FeatureList::IsEnabled(
+@@ -664,8 +658,7 @@ base::DictValue BuildLoadTimeData(Profile* profile,
+       "tabFaviconChipsToCoinsEnabled",
+       base::FeatureList::IsEnabled(omnibox::kContextManagementInComposebox) &&
+           base::FeatureList::IsEnabled(omnibox::kTabFaviconChipsToCoins));
+-  dict.Set("searchboxShowComposebox",
+-           ntp_composebox::IsNtpComposeboxEnabled(profile));
++  dict.Set("searchboxShowComposebox", false);
+   dict.Set("composeboxContextMenuTooltipsEnabled",
+            omnibox::IsContextMenuTooltipsInComposeboxEnabled());
+   dict.Set("composeboxShowZps", true);
+@@ -756,17 +749,10 @@ base::DictValue BuildLoadTimeData(Profile* profile,
+   dict.Set("browserPromoLimit", browser_promo_limit);
+   dict.Set("browserPromoCompletedLimit", browser_completed_promo_limit);
+ 
+-  dict.Set("composeboxPersistentAimButton",
+-           base::FeatureList::IsEnabled(
+-               omnibox::kComposeboxPersistentAimButtonRealbox));
+-  dict.Set(
+-      "composeboxRealboxOutsideClick",
+-      base::FeatureList::IsEnabled(omnibox::kComposeboxRealboxOutsideClick));
+-  dict.Set("composeboxPersistentAimButtonWithX",
+-           base::FeatureList::IsEnabled(
+-               omnibox::kComposeboxPersistentAimButtonWithX));
+-  dict.Set("dynamicAimFulfillmentEnabled",
+-           omnibox::IsDynamicAimFulfillmentEnabledForRealbox());
++  dict.Set("composeboxPersistentAimButton", false);
++  dict.Set("composeboxRealboxOutsideClick", false);
++  dict.Set("composeboxPersistentAimButtonWithX", false);
++  dict.Set("dynamicAimFulfillmentEnabled", false);
+ 
+   dict.Merge(MostVisitedHandler::GetWebUIDataSourceDict());
+   dict.Merge(SearchboxHandler::GetWebUIDataSourceDict(
+diff --git a/chrome/browser/ui/webui/settings/settings_ui.cc b/chrome/browser/ui/webui/settings/settings_ui.cc
+index 2833a021e33a2..cc7fb3134f053 100644
+--- a/chrome/browser/ui/webui/settings/settings_ui.cc
++++ b/chrome/browser/ui/webui/settings/settings_ui.cc
+@@ -722,8 +722,4 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
+   html_source->AddBoolean("enableSettingsSearch2026",
+                           features::IsSettingsSearch2026Enabled());
+ 
+-  personal_context::PersonalContextEligibilityService* eligibility_service =
+-      PersonalContextEligibilityServiceFactory::GetForProfile(profile);
+-  html_source->AddBoolean("showSuggestionsFromGeminiSettings",
+-                          autofill::ShouldShowPersonalContextAutofillSetting(
+-                              autofill_client, eligibility_service));
++  html_source->AddBoolean("showSuggestionsFromGeminiSettings", false);
+diff --git a/chrome/common/chrome_features.cc b/chrome/common/chrome_features.cc
+index 470111699892d..aa001504ec06e 100644
+--- a/chrome/common/chrome_features.cc
++++ b/chrome/common/chrome_features.cc
+@@ -543,18 +543,9 @@ BASE_FEATURE(kGlicUseMainPartitionForUnifiedFre,
+ 
+ BASE_FEATURE(kGlicMessageFirstFre, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+-// Controls whether the Glic feature is enabled.
+-// IMPORTANT: this feature should never be expired! It is used as the main
+-// kill-switch for Glic and can be used in the future to handle unsupported
+-// Chrome versions.
+-BASE_FEATURE(kGlic,
+-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS) || \
+-    BUILDFLAG(IS_ANDROID)
+-             base::FEATURE_ENABLED_BY_DEFAULT
+-#else
+-             base::FEATURE_DISABLED_BY_DEFAULT
+-#endif
+-);
++// Whister's permanent kill-switch for Google Gemini (Glic).
++// IMPORTANT: this feature should never be expired.
++BASE_FEATURE(kGlic, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ BASE_FEATURE(kGlicBackgroundActuation,
+ #if BUILDFLAG(IS_ANDROID)
+diff --git a/components/lens/lens_features.cc b/components/lens/lens_features.cc
+--- a/components/lens/lens_features.cc
++++ b/components/lens/lens_features.cc
+@@ -23,7 +23,1 @@
+-BASE_FEATURE(kLensOverlay,
+-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
+-             base::FEATURE_DISABLED_BY_DEFAULT
+-#else
+-             base::FEATURE_ENABLED_BY_DEFAULT
+-#endif
+-);
++BASE_FEATURE(kLensOverlay, base::FEATURE_DISABLED_BY_DEFAULT);

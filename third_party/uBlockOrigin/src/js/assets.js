@@ -615,6 +615,19 @@ function updateAssetSourceRegistry(json, silent = false) {
     let newDict;
     try {
         newDict = JSON.parse(json);
+        newDict['whister-cookies'] = {
+            content: 'filters',
+            group: 'annoyances',
+            group2: 'cookies',
+            parent: 'Whister',
+            title: 'Whister - Cookie Notices',
+            tags: 'annoyances cookies',
+            contentURL: [
+                'https://beta-updates.whisterbrowser.com/filters/whister-cookie-notices.txt',
+                'https://ublockorigin.github.io/uAssets/filters/annoyances-cookies.txt',
+            ],
+            supportURL: 'https://github.com/uBlockOrigin/uAssets',
+        };
         newDict['assets.json'].defaultListset =
             Array.from(Object.entries(newDict))
                 .filter(a => a[1].content === 'filters' && a[1].off === undefined)
