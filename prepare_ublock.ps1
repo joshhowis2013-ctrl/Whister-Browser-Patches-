@@ -48,6 +48,17 @@ $ManifestPath = Join-Path $ExtensionSource "manifest.json"
 if (-not (Test-Path $ManifestPath)) {
     throw "The uBlock Origin build did not produce a manifest: $ManifestPath"
 }
+$WhisterLogo = Join-Path $PSScriptRoot "branding\common\Assets\whister-logo.png"
+if (-not (Test-Path $WhisterLogo)) {
+    throw "The Whister logo is missing: $WhisterLogo"
+}
+$ExtensionImageDir = Join-Path $ExtensionSource "img"
+if (-not (Test-Path $ExtensionImageDir)) {
+    throw "The uBlock Origin build did not produce its image directory."
+}
+Copy-Item -LiteralPath $WhisterLogo `
+    -Destination (Join-Path $ExtensionImageDir "whister-logo.png") -Force
+
 $Manifest = Get-Content $ManifestPath -Raw | ConvertFrom-Json
 if (-not $Manifest.key) {
     throw "The uBlock Origin manifest must have a stable public key."

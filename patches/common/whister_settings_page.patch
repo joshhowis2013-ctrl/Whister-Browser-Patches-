@@ -8,7 +8,11 @@ diff --git a/chrome/browser/ui/webui/chrome_web_ui_configs.cc b/chrome/browser/u
 +++ b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
 @@ -21,0 +22,1 @@
 +#include "chrome/browser/ui/webui/whister/whister_settings_ui.h"
-@@ -273,0 +275,3 @@
+@@ -271,4 +271,7 @@
+   map.AddWebUIConfig(std::make_unique<AutofillInternalsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<BluetoothInternalsUIConfig>());
+   map.AddWebUIConfig(
+       std::make_unique<browser_actuator::BrowserActuatorInternalsUIConfig>());
 +  map.AddWebUIConfig(std::make_unique<whister::WhisterSettingsUIConfig>());
 +  map.AddWebUIConfig(std::make_unique<whister::WhisterSetupUIConfig>());
 +  map.AddWebUIConfig(std::make_unique<whister::WhisterNewTabUIConfig>());

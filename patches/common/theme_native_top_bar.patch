@@ -1,10 +1,12 @@
 diff --git a/chrome/browser/ui/color/chrome_color_mixer.cc b/chrome/browser/ui/color/chrome_color_mixer.cc
 --- a/chrome/browser/ui/color/chrome_color_mixer.cc
 +++ b/chrome/browser/ui/color/chrome_color_mixer.cc
-@@ -867,3 +867,12 @@
+@@ -867,3 +867,24 @@
    mixer[kColorToolbarTextDefault] = {dark_mode ? SK_ColorWHITE
                                                 : gfx::kGoogleGrey800};
 +  if (dark_mode) {
++    mixer[ui::kColorFrameActive] = {SkColorSetRGB(0x07, 0x18, 0x2b)};
++    mixer[ui::kColorFrameInactive] = {SkColorSetRGB(0x10, 0x1f, 0x30)};
 +    mixer[kColorToolbar] = {SkColorSetRGB(0x08, 0x19, 0x2d)};
 +    mixer[kColorToolbarText] = {SkColorSetRGB(0xe2, 0xe8, 0xf0)};
 +    mixer[kColorToolbarButtonIcon] = {SkColorSetRGB(0xc9, 0xdd, 0xf5)};
@@ -29,7 +31,7 @@ diff --git a/chrome/browser/ui/color/chrome_color_mixer.cc b/chrome/browser/ui/c
 diff --git a/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc b/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
 --- a/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
 +++ b/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
-@@ -344,6 +344,21 @@
+@@ -344,5 +344,24 @@
    if (key.contrast_mode == ui::ColorProviderKey::ContrastMode::kHigh) {
      AddNativeHighContrastColors(mixer);
    } else {
@@ -37,6 +39,8 @@ diff --git a/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc b/chro
    }
 +  if (key.color_mode == ui::ColorProviderKey::ColorMode::kDark &&
 +      key.contrast_mode != ui::ColorProviderKey::ContrastMode::kHigh) {
++    mixer[ui::kColorFrameActive] = {SkColorSetRGB(0x07, 0x18, 0x2b)};
++    mixer[ui::kColorFrameInactive] = {SkColorSetRGB(0x10, 0x1f, 0x30)};
 +    mixer[kColorToolbar] = {SkColorSetRGB(0x08, 0x19, 0x2d)};
 +    mixer[kColorToolbarText] = {SkColorSetRGB(0xe2, 0xe8, 0xf0)};
 +    mixer[kColorToolbarButtonIcon] = {SkColorSetRGB(0xc9, 0xdd, 0xf5)};
