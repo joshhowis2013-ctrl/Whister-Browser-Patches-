@@ -7,6 +7,7 @@ const empty = document.getElementById('empty');
 const items = Array.from(document.querySelectorAll('.card, .row'));
 const sections = Array.from(document.querySelectorAll('section'));
 const controls = Array.from(document.querySelectorAll('[data-key]'));
+let weatherCandidates = [];
 function applyTheme(value) {
   const theme = Number(value);
   const prefersLight = window.matchMedia('(prefers-color-scheme: light)').matches;
@@ -38,6 +39,43 @@ window.whisterSettings = {
         option.selected = engine.selected;
         select.appendChild(option);
       }
+    }
+  },
+
+  onWeather(status, messageOrWeather) {
+    const statusElement = document.getElementById('weather-status');
+    if (!statusElement) return;
+    statusElement.dataset.state = status === 'ok' ? 'success' : status === 'setup_required' ? '' : 'error';
+    if (status === 'ok' && messageOrWeather && messageOrWeather.location) {
+      statusElement.textContent = `Weather saved for ${messageOrWeather.location}.`;
+      return;
+    }
+    statusElement.textContent = typeof messageOrWeather === 'string' ?
+      messageOrWeather : 'Weather could not be loaded. You can try again or skip it.';
+  },
+
+  onWeatherCandidates(candidates) {
+    const candidatesPanel = document.getElementById('weather-candidates');
+    const candidateSelect = document.getElementById('weather-candidate-select');
+    const statusElement = document.getElementById('weather-status');
+    if (!candidatesPanel || !candidateSelect || !Array.isArray(candidates)) return;
+    weatherCandidates = [];
+    candidateSelect.replaceChildren();
+    for (const candidate of candidates) {
+      if (!candidate || typeof candidate.name !== 'string') continue;
+      weatherCandidates.push(candidate);
+      const option = document.createElement('option');
+      option.textContent = [candidate.name, candidate.admin1, candidate.country]
+        .filter(Boolean).join(', ');
+      option.value = String(weatherCandidates.length - 1);
+      candidateSelect.appendChild(option);
+    }
+    candidatesPanel.hidden = candidateSelect.options.length === 0;
+    if (statusElement) {
+      statusElement.dataset.state = '';
+      statusElement.textContent = candidateSelect.options.length > 0 ?
+        'Several places matched. Choose the one you mean.' :
+        'No matching places were found.';
     }
   },
 
@@ -152,6 +190,9 @@ for (const el of controls) {
 sendMessage('getSettings');
 sendMessage('getAboutInfo');
 sendMessage('getSearchEngines');
+if (document.getElementById('weather-status')) {
+  sendMessage('getWeather', [{mode: 'saved'}]);
+}
 
 for (const select of document.querySelectorAll('select.engine')) {
   select.addEventListener('change', () => {
@@ -220,6 +261,80 @@ if (steps.length) {
     progress.setAttribute('role', 'progressbar');
     progress.setAttribute('aria-valuemin', '1');
     progress.setAttribute('aria-valuemax', String(steps.length));
+  }
+
+  const weatherCity = document.getElementById('weather-city');
+  const weatherCityButton = document.getElementById('weather-city-button');
+  const weatherLocationButton = document.getElementById('weather-location-button');
+  const weatherCandidatesPanel = document.getElementById('weather-candidates');
+  const weatherCandidateSelect = document.getElementById('weather-candidate-select');
+  const weatherCandidateButton = document.getElementById('weather-candidate-button');
+  if (weatherCityButton && weatherCity) {
+    weatherCityButton.addEventListener('click', () => {
+      const city = weatherCity.value.trim();
+      if (!city) {
+        window.whisterSettings.onWeather('error', 'Enter a city name first.');
+        weatherCity.focus();
+        return;
+      }
+      weatherCityButton.disabled = true;
+      if (weatherCandidatesPanel) weatherCandidatesPanel.hidden = true;
+      sendMessage('getWeather', [{mode: 'city', city}]);
+      window.setTimeout(() => { weatherCityButton.disabled = false; }, 12000);
+    });
+  }
+
+  if (weatherCandidateButton && weatherCandidateSelect) {
+    weatherCandidateButton.addEventListener('click', () => {
+      const candidate = weatherCandidates[Number(weatherCandidateSelect.value)];
+      if (!candidate) return;
+      weatherCandidateButton.disabled = true;
+      sendMessage('getWeather', [{
+        mode: 'city',
+        location: [candidate.name, candidate.admin1, candidate.country]
+          .filter(Boolean).join(', '),
+        latitude: candidate.latitude,
+        longitude: candidate.longitude
+      }]);
+      window.setTimeout(() => { weatherCandidateButton.disabled = false; }, 12000);
+    });
+  }
+
+  if (weatherLocationButton) {
+    weatherLocationButton.addEventListener('click', () => {
+      if (!navigator.geolocation ||
+          typeof navigator.geolocation.getCurrentPosition !== 'function') {
+        window.whisterSettings.onWeather(
+          'error', 'Precise location is unavailable in this setup page.');
+        return;
+      }
+      weatherLocationButton.disabled = true;
+      window.whisterSettings.onWeather(
+        'setup_required', 'Waiting for your location permission…');
+      try {
+        navigator.geolocation.getCurrentPosition(
+          position => {
+            sendMessage('getWeather', [{
+              mode: 'precise',
+              latitude: position.coords.latitude,
+              longitude: position.coords.longitude
+            }]);
+            window.setTimeout(() => { weatherLocationButton.disabled = false; }, 12000);
+          },
+          error => {
+            weatherLocationButton.disabled = false;
+            const message = error && error.code === error.PERMISSION_DENIED ?
+              'Location permission was denied. You can use a city instead.' :
+              'We could not determine your location. You can use a city instead.';
+            window.whisterSettings.onWeather('error', message);
+          },
+          {enableHighAccuracy: true, maximumAge: 300000, timeout: 10000});
+      } catch (error) {
+        weatherLocationButton.disabled = false;
+        window.whisterSettings.onWeather(
+          'error', 'Precise location is unavailable. You can use a city instead.');
+      }
+    });
   }
   for (const button of document.querySelectorAll('[data-next]')) {
     button.addEventListener('click', () => showStep(currentStep + 1));

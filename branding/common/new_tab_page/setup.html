@@ -10,7 +10,7 @@
   <main aria-labelledby="setup-title">
     <p class="setup-kicker"><span class="setup-pulse" aria-hidden="true"></span>Whister setup</p>
     <div class="dots" aria-label="Setup progress">
-      <span aria-label="Welcome"></span><span aria-label="Default browser"></span><span aria-label="Search engine"></span><span aria-label="Import"></span><span aria-label="Finish"></span>
+      <span aria-label="Welcome"></span><span aria-label="Default browser"></span><span aria-label="Search engine"></span><span aria-label="Weather"></span><span aria-label="Import"></span><span aria-label="Finish"></span>
     </div>
 
     <section class="step hero">
@@ -43,8 +43,31 @@
       <div class="actions"><button class="ghost" type="button" data-back>Back</button><button class="primary" type="button" data-next>Continue <span aria-hidden="true">→</span></button></div>
     </section>
 
+    <section class="step weather-setup" hidden>
+      <p class="eyebrow">03 / Local weather</p>
+      <h1 tabindex="-1">Make your first tab feel local</h1>
+      <p class="lead">Choose a city, or share your precise location. Whister only uses it to request weather and keeps the choice in this browser profile.</p>
+      <div class="panel setup-panel weather-choice-panel">
+        <label class="weather-city-field" for="weather-city">
+          <span><b>Use a city</b><small>Nothing is sent until you press Use city.</small></span>
+          <input id="weather-city" type="text" maxlength="120" autocomplete="address-level2" placeholder="London, Toronto, Tokyo">
+        </label>
+        <div class="weather-choice-actions">
+          <button class="secondary-link" id="weather-city-button" type="button">Use city</button>
+          <button class="secondary-link" id="weather-location-button" type="button">Use precise location</button>
+        </div>
+        <div class="weather-candidates" id="weather-candidates" hidden>
+          <label for="weather-candidate-select"><b>Which place did you mean?</b></label>
+          <select id="weather-candidate-select"></select>
+          <button class="secondary-link" id="weather-candidate-button" type="button">Use selected place</button>
+        </div>
+        <p class="weather-status" id="weather-status" role="status" aria-live="polite">Weather is optional. You can skip this and set it later.</p>
+      </div>
+      <div class="actions"><button class="ghost" type="button" data-back>Back</button><button class="primary" type="button" data-next>Continue <span aria-hidden="true">→</span></button></div>
+    </section>
+
     <section class="step" hidden>
-      <p class="eyebrow">03 / Bring your things</p>
+      <p class="eyebrow">04 / Bring your things</p>
       <h1 tabindex="-1">Import bookmarks and settings</h1>
       <p class="lead">Bring over available bookmarks, history, passwords, search engines, and autofill data from another browser.</p>
       <div class="panel setup-panel setup-action-panel">
@@ -57,7 +80,7 @@
 
     <section class="step finish" hidden>
       <div class="finish-mark" aria-hidden="true">✓</div>
-      <p class="eyebrow">04 / Ready</p>
+      <p class="eyebrow">05 / Ready</p>
       <h1 tabindex="-1">You’re ready to browse</h1>
       <p class="lead">Whister is set up. You can revisit these choices at any time from Settings.</p>
       <div class="finish-summary panel" aria-label="Setup complete">

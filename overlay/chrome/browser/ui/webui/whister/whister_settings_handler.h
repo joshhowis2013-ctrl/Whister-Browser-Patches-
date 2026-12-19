@@ -43,6 +43,14 @@ class WhisterSettingsHandler : public content::WebUIMessageHandler,
   void HandleSetSearchEngine(const base::ListValue& args);
   void HandleNavigateToUrl(const base::ListValue& args);
   void HandleGetBookmarks(const base::ListValue& args);
+  void HandleGetWeather(const base::ListValue& args);
+  void FetchWeather(double latitude,
+                    double longitude,
+                    const std::string& location_name);
+  void OnWeatherResponse(double latitude,
+                         double longitude,
+                         std::string location_name,
+                         std::optional<std::string> response_body);
   void SendBookmarks();
   void CheckForUpdates(const base::ListValue& args);
   void OnUpdateManifestDownloaded(
@@ -93,6 +101,7 @@ class WhisterSettingsHandler : public content::WebUIMessageHandler,
   std::optional<UpdateInfo> available_update_;
   base::FilePath verified_installer_path_;
   std::unique_ptr<network::SimpleURLLoader> url_loader_;
+  std::unique_ptr<network::SimpleURLLoader> weather_url_loader_;
 };
 
 }  // namespace whister

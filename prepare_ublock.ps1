@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory = $true)]
-    [string]$ChromiumBuildDir
+    [string]$ChromiumBuildDir,
+    [switch]$AllowFilterDownloads
 )
 
 $ErrorActionPreference = "Stop"
@@ -25,11 +26,23 @@ foreach ($asset in @(
 )) {
     $assetPath = Join-Path $AssetsRoot $asset.Directory
     if (-not (Test-Path $assetPath)) {
+        if (-not $AllowFilterDownloads) {
+            throw "uBlock filter assets are missing. Re-run with -AllowFilterDownloads."
+        }
         New-Item -ItemType Directory -Path $AssetsRoot -Force | Out-Null
         & $Git clone --depth 1 --branch $asset.Branch `
             "https://github.com/uBlockOrigin/uAssets.git" $assetPath
         if ($LASTEXITCODE -ne 0) {
             throw "Could not fetch the uBlock Origin $($asset.Branch) filter assets."
+        }
+    } elseif ($AllowFilterDownloads) {
+        & $Git -C $assetPath fetch --depth 1 origin $asset.Branch
+        if ($LASTEXITCODE -ne 0) {
+            throw "Could not update the uBlock Origin $($asset.Branch) filter assets."
+        }
+        & $Git -C $assetPath reset --hard FETCH_HEAD
+        if ($LASTEXITCODE -ne 0) {
+            throw "Could not install the updated uBlock Origin $($asset.Branch) filter assets."
         }
     }
 }
@@ -48,12 +61,27 @@ $ManifestPath = Join-Path $ExtensionSource "manifest.json"
 if (-not (Test-Path $ManifestPath)) {
     throw "The uBlock Origin build did not produce a manifest: $ManifestPath"
 }
+$WhisterLogo = Join-Path $PSScriptRoot "branding\common\Assets\Ublock-whister.png"
+if (-not (Test-Path $WhisterLogo)) {
+    throw "The Whister logo is missing: $WhisterLogo"
+}
+$ExtensionImageDir = Join-Path $ExtensionSource "img"
+if (-not (Test-Path $ExtensionImageDir)) {
+    throw "The uBlock Origin build did not produce its image directory."
+}
+Copy-Item -LiteralPath $WhisterLogo `
+    -Destination (Join-Path $ExtensionImageDir "whister-logo.png") -Force
 $Manifest = Get-Content $ManifestPath -Raw | ConvertFrom-Json
 if (-not $Manifest.key) {
     throw "The uBlock Origin manifest must have a stable public key."
 }
 $PublicKey = [Convert]::FromBase64String($Manifest.key)
-$Hash = [System.Security.Cryptography.SHA256]::HashData($PublicKey)
+$Sha256 = [System.Security.Cryptography.SHA256]::Create()
+try {
+    $Hash = $Sha256.ComputeHash($PublicKey)
+} finally {
+    $Sha256.Dispose()
+}
 $ExtensionId = -join ($Hash[0..15] | ForEach-Object {
     $byte = $_
     [char]([int][char]'a' + ($byte -shr 4))

@@ -120,7 +120,7 @@ diff --git a/chrome/browser/resources/settings/about_page/about_page.css b/chrom
 diff --git a/chrome/browser/resources/settings/about_page/about_page.html.ts b/chrome/browser/resources/settings/about_page/about_page.html.ts
 --- a/chrome/browser/resources/settings/about_page/about_page.html.ts
 +++ b/chrome/browser/resources/settings/about_page/about_page.html.ts
-@@ -91,7 +91,26 @@ export function getHtml(this: SettingsAboutPageElement) {
+@@ -91,7 +91,41 @@ export function getHtml(this: SettingsAboutPageElement) {
    </div>
    ${!this.settingsRefresh2026Enabled_ ? getActionRowsHtml.bind(this)() : ''}
  </settings-section>
@@ -141,6 +141,21 @@ diff --git a/chrome/browser/resources/settings/about_page/about_page.html.ts b/c
 +      <div class="secondary">Open the full set of Whister browser settings.</div>
 +    </div>
 +    <a class="secondary" href="whister://whister-settings">Open settings</a>
++  </div>
++</settings-section>
++
++<settings-section page-title="Weather">
++  <div class="cr-row two-line">
++    <div class="flex cr-padded-text">
++      <div class="heading">New-tab weather</div>
++      <div class="secondary">
++        Choose a city or use precise location, resolve similarly named places,
++        and view the five-day forecast.
++      </div>
++    </div>
++    <a class="secondary" href="whister://whister-settings#weather">
++      Configure weather
++    </a>
 +  </div>
 +</settings-section>
  

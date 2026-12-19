@@ -22,6 +22,7 @@ source_set("whister") {
     "//content/public/common",
     "//extensions/browser",
     "//extensions/common",
+    "//net",
     "//url",
     "//services/network/public/cpp",
     "//ui/base",

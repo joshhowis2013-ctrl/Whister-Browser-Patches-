@@ -212,6 +212,55 @@ input[type="search"]:focus, .row select:focus, .row input[type="text"]:focus { o
 .setup-action-panel { align-items: center; display: flex; justify-content: space-between; gap: 18px; padding: 18px; }
 .setup-action-panel > span { display: flex; flex-direction: column; }
 .setup-action-panel small { color: #94a3b8; font-size: 12px; }
+.weather-choice-panel { padding: 18px; }
+.weather-settings-panel { padding: 18px; }
+.weather-settings-intro { display: flex; flex-direction: column; gap: 4px; margin-bottom: 18px; }
+.weather-settings-intro small { color: #94a3b8; font-size: 12px; }
+.weather-city-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+.weather-city-field > span { display: flex; flex-direction: column; }
+.weather-city-field small { color: #94a3b8; font-size: 12px; }
+.weather-city-field input {
+  width: 240px;
+  max-width: 52%;
+  padding: 10px 12px;
+  border: 1px solid #2a2d3f;
+  border-radius: 10px;
+  background: #0d0e15;
+  color: inherit;
+  font: inherit;
+}
+.weather-city-field input:focus {
+  border-color: #3b82f6;
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}
+.weather-choice-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.weather-choice-actions .secondary-link { cursor: pointer; font: inherit; }
+.weather-candidates {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #2a2d3f;
+}
+.weather-candidates select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #2a2d3f;
+  border-radius: 10px;
+  background: #0d0e15;
+  color: inherit;
+  font: inherit;
+}
+.weather-candidates .secondary-link { justify-self: start; cursor: pointer; font: inherit; }
+.weather-status { min-height: 20px; margin: 14px 0 0; color: #94a3b8; font-size: 12px; }
+.weather-status[data-state="success"] { color: #92f0bf; }
+.weather-status[data-state="error"] { color: #fca5a5; }
 .secondary-link {
   flex: none;
   padding: 9px 13px;
@@ -287,6 +336,8 @@ input[type="search"]:focus, .row select:focus, .row input[type="text"]:focus { o
   input[type="search"] { width: 100%; max-width: none; }
   .row { gap: 12px; padding: 13px 14px; }
   .row select, .row input[type="text"] { max-width: 48%; }
+  .weather-city-field { align-items: stretch; flex-direction: column; gap: 10px; }
+  .weather-city-field input { width: 100%; max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -330,6 +381,13 @@ html[data-theme="light"] .setup-action-panel small { color: #596277; }
 html[data-theme="light"] .setup-action-panel { background: #fff; }
 html[data-theme="light"] .secondary-link { border-color: #93c5fd; color: #1d4ed8; }
 html[data-theme="light"] .finish-summary { color: #46506a; }
+html[data-theme="light"] .weather-city-field input { border-color: #cbd1df; background: #fff; color: #202536; }
+html[data-theme="light"] .weather-status { color: #596277; }
+html[data-theme="light"] .weather-status[data-state="success"] { color: #16834b; }
+html[data-theme="light"] .weather-status[data-state="error"] { color: #b42318; }
+html[data-theme="light"] .weather-settings-intro small { color: #596277; }
+html[data-theme="light"] .weather-candidates { border-color: #d8dce8; }
+html[data-theme="light"] .weather-candidates select { border-color: #cbd1df; background: #fff; color: #202536; }
 
 /* Custom Whister Update UI extensions */
 .update-badge {

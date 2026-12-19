@@ -1,4 +1,7 @@
 #include "chrome/browser/ui/webui/whister/whister_settings_handler.h"
+#include <cmath>
+#include <limits>
+#include <vector>
 #include <array>
 #include <algorithm>
 #include <string_view>
@@ -19,6 +22,8 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/strings/string_split.h"
+#include "base/time/time.h"
 #include "base/version.h"
 #include "base/version_info/version_info.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
@@ -44,6 +49,8 @@
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/simple_url_loader.h"
 #include "base/json/json_reader.h"
+#include "base/strings/escape.h"
+#include "net/traffic_annotation/network_traffic_annotation.h"
 
 namespace whister {
 
@@ -54,6 +61,9 @@ namespace whister {
     constexpr char kUpdateHost[] = "beta-updates.whisterbrowser.com";
     constexpr int64_t kMaximumInstallerSize = 1024LL * 1024 * 1024;
     constexpr size_t kMaximumBookmarks = 12;
+    constexpr char kWeatherLocationPref[] = "whister.weather.location";
+    constexpr char kOpenMeteoGeocodingHost[] = "geocoding-api.open-meteo.com";
+    constexpr char kOpenMeteoForecastHost[] = "api.open-meteo.com";
 
     bool IsValidSha256(std::string_view value) {
         return value.size() == 64 &&
@@ -202,6 +212,10 @@ namespace whister {
         web_ui()->RegisterMessageCallback(
             "getBookmarks",
             base::BindRepeating(&WhisterSettingsHandler::HandleGetBookmarks,
+                base::Unretained(this)));
+        web_ui()->RegisterMessageCallback(
+            "getWeather",
+            base::BindRepeating(&WhisterSettingsHandler::HandleGetWeather,
                 base::Unretained(this)));
     }
 
@@ -415,6 +429,304 @@ namespace whister {
             "whisterSettings.onBookmarks", bookmarks);
     }
 
+    void WhisterSettingsHandler::HandleGetWeather(
+        const base::ListValue& args) {
+        if (args.size() != 1 || !args[0].is_dict()) {
+            web_ui()->CallJavascriptFunctionUnsafe(
+                "whisterSettings.onWeather", base::Value("error"),
+                base::Value("Invalid weather request."));
+            return;
+        }
+
+        const base::DictValue& request = args[0].GetDict();
+        const std::string* mode = request.FindString("mode");
+        if (!mode || (*mode != "city" && *mode != "precise" &&
+                      *mode != "saved")) {
+            web_ui()->CallJavascriptFunctionUnsafe(
+                "whisterSettings.onWeather", base::Value("error"),
+                base::Value("Choose a city or precise location."));
+            return;
+        }
+
+        if (*mode == "saved") {
+            const std::string saved =
+                Profile::FromWebUI(web_ui())->GetPrefs()->GetString(
+                    kWeatherLocationPref);
+            const std::vector<std::string> parts = base::SplitString(
+                saved, "|", base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
+            double saved_latitude = 0;
+            double saved_longitude = 0;
+            if (parts.size() != 3 ||
+                !base::StringToDouble(parts[1], &saved_latitude) ||
+                !base::StringToDouble(parts[2], &saved_longitude) ||
+                !std::isfinite(saved_latitude) ||
+                !std::isfinite(saved_longitude) || saved_latitude < -90 ||
+                saved_latitude > 90 || saved_longitude < -180 ||
+                saved_longitude > 180) {
+                web_ui()->CallJavascriptFunctionUnsafe(
+                    "whisterSettings.onWeather", base::Value("setup_required"),
+                    base::Value("Choose a city or precise location."));
+                return;
+            }
+            FetchWeather(saved_latitude, saved_longitude, parts[0]);
+            return;
+        }
+
+        if (*mode == "city") {
+            const std::string* city = request.FindString("city");
+            const std::optional<double> selected_latitude =
+                request.FindDouble("latitude");
+            const std::optional<double> selected_longitude =
+                request.FindDouble("longitude");
+            const std::string* selected_name = request.FindString("location");
+            if (selected_latitude && selected_longitude && selected_name &&
+                !selected_name->empty() &&
+                std::isfinite(*selected_latitude) &&
+                std::isfinite(*selected_longitude) &&
+                *selected_latitude >= -90 && *selected_latitude <= 90 &&
+                *selected_longitude >= -180 && *selected_longitude <= 180) {
+                FetchWeather(*selected_latitude, *selected_longitude,
+                             *selected_name);
+                return;
+            }
+            if (!city || city->empty() || city->size() > 120 ||
+                city->find_first_of("\r\n") != std::string::npos) {
+                web_ui()->CallJavascriptFunctionUnsafe(
+                    "whisterSettings.onWeather", base::Value("error"),
+                    base::Value("Enter a valid city name."));
+                return;
+            }
+            const std::string encoded_city =
+                base::EscapeQueryParamValue(*city, true);
+            GURL url("https://" + std::string(kOpenMeteoGeocodingHost) +
+                     "/v1/search?name=" + encoded_city +
+                     "&count=5&language=en&format=json");
+            auto resource_request = std::make_unique<network::ResourceRequest>();
+            resource_request->url = url;
+            resource_request->method = "GET";
+            resource_request->credentials_mode =
+                network::mojom::CredentialsMode::kOmit;
+            resource_request->redirect_mode = network::mojom::RedirectMode::kError;
+            weather_url_loader_ = network::SimpleURLLoader::Create(
+                std::move(resource_request),
+                net::DefineNetworkTrafficAnnotation("whister_weather_geocoding",
+                    R"(
+                      semantics {
+                        sender: "Whister Browser Weather"
+                        description: "Looks up coordinates for a city selected by the user."
+                        trigger: "The user saves a city for the weather widget."
+                        data: "The city name entered by the user."
+                        destination: OTHER
+                      }
+                      policy {
+                        cookies_allowed: NO
+                        setting: "This request is initiated by the user."
+                        policy_exception_justification: "Open-Meteo provides the selected weather service."
+                      })"));
+            weather_url_loader_->SetTimeoutDuration(base::Seconds(10));
+            weather_url_loader_->DownloadToString(
+                web_ui()
+                    ->GetWebContents()
+                    ->GetBrowserContext()
+                    ->GetDefaultStoragePartition()
+                    ->GetURLLoaderFactoryForBrowserProcess()
+                    .get(),
+                base::BindOnce(
+                    &WhisterSettingsHandler::OnWeatherResponse,
+                    base::Unretained(this),
+                    std::numeric_limits<double>::quiet_NaN(),
+                    std::numeric_limits<double>::quiet_NaN(), *city),
+                64 * 1024);
+            return;
+        }
+
+        const std::optional<double> request_latitude =
+            request.FindDouble("latitude");
+        const std::optional<double> request_longitude =
+            request.FindDouble("longitude");
+        if (!request_latitude || !request_longitude ||
+            !std::isfinite(*request_latitude) ||
+            !std::isfinite(*request_longitude) ||
+            *request_latitude < -90 || *request_latitude > 90 ||
+            *request_longitude < -180 || *request_longitude > 180) {
+            web_ui()->CallJavascriptFunctionUnsafe(
+                "whisterSettings.onWeather", base::Value("error"),
+                base::Value("Precise location was not available."));
+            return;
+        }
+        FetchWeather(*request_latitude, *request_longitude, "Precise location");
+    }
+
+    void WhisterSettingsHandler::FetchWeather(
+        double latitude,
+        double longitude,
+        const std::string& location_name) {
+        GURL url(
+            "https://" + std::string(kOpenMeteoForecastHost) +
+            "/v1/forecast?latitude=" + base::NumberToString(latitude) +
+            "&longitude=" + base::NumberToString(longitude) +
+            "&current=temperature_2m,weather_code&daily=weather_code,"
+            "temperature_2m_max,temperature_2m_min&forecast_days=5"
+            "&timezone=auto");
+        auto resource_request = std::make_unique<network::ResourceRequest>();
+        resource_request->url = url;
+        resource_request->method = "GET";
+        resource_request->credentials_mode =
+            network::mojom::CredentialsMode::kOmit;
+        resource_request->redirect_mode = network::mojom::RedirectMode::kError;
+        weather_url_loader_ = network::SimpleURLLoader::Create(
+            std::move(resource_request),
+            net::DefineNetworkTrafficAnnotation("whister_weather_forecast",
+                R"(
+                  semantics {
+                    sender: "Whister Browser Weather"
+                    description: "Retrieves current weather for the selected location."
+                    trigger: "The user saves or refreshes the weather widget."
+                    data: "The selected location coordinates."
+                    destination: OTHER
+                  }
+                  policy {
+                    cookies_allowed: NO
+                    setting: "This request is initiated by the user."
+                    policy_exception_justification: "Open-Meteo provides the selected weather service."
+                  })"));
+        weather_url_loader_->SetTimeoutDuration(base::Seconds(10));
+        weather_url_loader_->DownloadToString(
+            web_ui()
+                ->GetWebContents()
+                ->GetBrowserContext()
+                ->GetDefaultStoragePartition()
+                ->GetURLLoaderFactoryForBrowserProcess()
+                .get(),
+            base::BindOnce(&WhisterSettingsHandler::OnWeatherResponse,
+                           base::Unretained(this), latitude, longitude,
+                           location_name),
+            64 * 1024);
+    }
+
+    void WhisterSettingsHandler::OnWeatherResponse(
+        double latitude,
+        double longitude,
+        std::string location_name,
+        std::optional<std::string> response_body) {
+        if (!response_body) {
+            web_ui()->CallJavascriptFunctionUnsafe(
+                "whisterSettings.onWeather", base::Value("error"),
+                base::Value("Weather service timed out or was unavailable."));
+            return;
+        }
+
+        std::optional<base::Value> parsed =
+            base::JSONReader::Read(*response_body, 0);
+        const base::DictValue* response = parsed ? parsed->GetIfDict() : nullptr;
+        if (std::isnan(latitude) && std::isnan(longitude)) {
+            const base::ListValue* results =
+                response ? response->FindList("results") : nullptr;
+            if (!results || results->empty()) {
+                web_ui()->CallJavascriptFunctionUnsafe(
+                    "whisterSettings.onWeather", base::Value("error"),
+                    base::Value("City not found."));
+                return;
+            }
+            base::ListValue candidates;
+            for (const base::Value& result : *results) {
+                const base::DictValue* candidate = result.GetIfDict();
+                const std::optional<double> candidate_latitude =
+                    candidate ? candidate->FindDouble("latitude") : std::nullopt;
+                const std::optional<double> candidate_longitude =
+                    candidate ? candidate->FindDouble("longitude") : std::nullopt;
+                const std::string* candidate_name =
+                    candidate ? candidate->FindString("name") : nullptr;
+                if (!candidate_latitude || !candidate_longitude ||
+                    !candidate_name || candidate_name->empty()) {
+                    continue;
+                }
+                base::DictValue item;
+                item.Set("name", *candidate_name);
+                item.Set("latitude", *candidate_latitude);
+                item.Set("longitude", *candidate_longitude);
+                item.Set("admin1",
+                         candidate->FindString("admin1")
+                             ? *candidate->FindString("admin1")
+                             : std::string());
+                item.Set("country",
+                         candidate->FindString("country")
+                             ? *candidate->FindString("country")
+                             : std::string());
+                candidates.Append(std::move(item));
+            }
+            if (candidates.empty()) {
+                web_ui()->CallJavascriptFunctionUnsafe(
+                    "whisterSettings.onWeather", base::Value("error"),
+                    base::Value("City not found."));
+                return;
+            }
+            web_ui()->CallJavascriptFunctionUnsafe(
+                "whisterSettings.onWeatherCandidates", candidates);
+            return;
+        }
+
+        const base::DictValue* current =
+            response ? response->FindDict("current") : nullptr;
+        const base::DictValue* daily =
+            response ? response->FindDict("daily") : nullptr;
+        const std::optional<double> temperature =
+            current ? current->FindDouble("temperature_2m") : std::nullopt;
+        const std::optional<int> weather_code =
+            current ? current->FindInt("weather_code") : std::nullopt;
+        if (!temperature || !weather_code) {
+            web_ui()->CallJavascriptFunctionUnsafe(
+                "whisterSettings.onWeather", base::Value("error"),
+                base::Value("Weather data was incomplete."));
+            return;
+        }
+
+        base::ListValue forecast;
+        const base::ListValue* dates =
+            daily ? daily->FindList("time") : nullptr;
+        const base::ListValue* max_temperatures =
+            daily ? daily->FindList("temperature_2m_max") : nullptr;
+        const base::ListValue* min_temperatures =
+            daily ? daily->FindList("temperature_2m_min") : nullptr;
+        const base::ListValue* daily_codes =
+            daily ? daily->FindList("weather_code") : nullptr;
+        if (dates && max_temperatures && min_temperatures && daily_codes &&
+            dates->size() == max_temperatures->size() &&
+            dates->size() == min_temperatures->size() &&
+            dates->size() == daily_codes->size()) {
+            for (size_t index = 0; index < dates->size(); ++index) {
+                const std::string* date = (*dates)[index].GetIfString();
+                const std::optional<double> maximum =
+                    (*max_temperatures)[index].GetIfDouble();
+                const std::optional<double> minimum =
+                    (*min_temperatures)[index].GetIfDouble();
+                const std::optional<int> code =
+                    (*daily_codes)[index].GetIfInt();
+                if (!date || !maximum || !minimum || !code) {
+                    continue;
+                }
+                base::DictValue day;
+                day.Set("date", *date);
+                day.Set("max", *maximum);
+                day.Set("min", *minimum);
+                day.Set("code", *code);
+                forecast.Append(std::move(day));
+            }
+        }
+
+        Profile::FromWebUI(web_ui())->GetPrefs()->SetString(
+            kWeatherLocationPref,
+            location_name + "|" + base::NumberToString(latitude) + "|" +
+                base::NumberToString(longitude));
+        base::DictValue weather;
+        weather.Set("location", location_name);
+        weather.Set("temperature", *temperature);
+        weather.Set("code", *weather_code);
+        weather.Set("forecast", std::move(forecast));
+        web_ui()->CallJavascriptFunctionUnsafe(
+            "whisterSettings.onWeather", base::Value("ok"), weather);
+    }
+
     void WhisterSettingsHandler::BookmarkModelLoaded(bool ids_reassigned) {
         if (!bookmarks_request_pending_) {
             return;
@@ -427,6 +739,7 @@ namespace whister {
     void WhisterSettingsHandler::OnJavascriptDisallowed() {
         bookmarks_request_pending_ = false;
         bookmark_model_observation_.Reset();
+        weather_url_loader_.reset();
     }
 
     void WhisterSettingsHandler::CheckForUpdates(

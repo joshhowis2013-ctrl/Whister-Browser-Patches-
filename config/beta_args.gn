@@ -17,8 +17,7 @@ use_official_google_api_keys = false
 google_api_key = ""
 google_default_client_id = ""
 google_default_client_secret = ""
-enable_google_now = false
-
+cc_wrapper = "sccache"
 # --- The Safe Browsing Network Sever ---
 safe_browsing_mode = 1
 safe_browsing_use_locally_built_blocklists = false

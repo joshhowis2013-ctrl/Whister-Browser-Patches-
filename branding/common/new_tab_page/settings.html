@@ -12,6 +12,7 @@
     <nav class="side" aria-label="Settings sections">
       <div class="brand"><span class="mark">W</span><span>Whister</span></div>
       <a href="#search">Search</a>
+      <a href="#weather">Weather</a>
       <a href="#appearance">Appearance</a>
       <a href="#startup">Startup</a>
       <a href="#privacy">Privacy</a>
@@ -35,6 +36,30 @@
         <div class="panel">
           <label class="row"><span><b>Search engine</b><small>Used when you search from the address bar</small></span>
             <select class="engine"></select></label>
+        </div>
+      </section>
+
+      <section id="weather">
+        <h2>Weather</h2>
+        <div class="panel weather-settings-panel">
+          <div class="weather-settings-intro">
+            <b>Choose what appears on your new tab</b>
+            <small>Use a city for a stable location, or share precise location when you want local weather.</small>
+          </div>
+          <label class="weather-city-field" for="weather-city">
+            <span><b>City</b><small>Search results include region and country.</small></span>
+            <input id="weather-city" type="text" maxlength="120" autocomplete="address-level2" placeholder="London, Toronto, Tokyo">
+          </label>
+          <div class="weather-choice-actions">
+            <button class="secondary-link" id="weather-city-button" type="button">Find city</button>
+            <button class="secondary-link" id="weather-location-button" type="button">Use precise location</button>
+          </div>
+          <div class="weather-candidates" id="weather-candidates" hidden>
+            <label for="weather-candidate-select"><b>Choose the matching place</b></label>
+            <select id="weather-candidate-select"></select>
+            <button class="secondary-link" id="weather-candidate-button" type="button">Use selected place</button>
+          </div>
+          <p class="weather-status" id="weather-status" role="status" aria-live="polite">Loading saved weather location…</p>
         </div>
       </section>
 

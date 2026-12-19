@@ -1,0 +1,174 @@
+diff --git a/chrome/browser/resources/tab_search/split_view/app.ts b/chrome/browser/resources/tab_search/split_view/app.ts
+--- a/chrome/browser/resources/tab_search/split_view/app.ts
++++ b/chrome/browser/resources/tab_search/split_view/app.ts
+@@ -50,12 +50,14 @@
+     return {
+       allEligibleTabs_: {type: Array},
+       minViewportHeight_: {type: Number},
++      searchQuery_: {type: String},
+       webuiRoundedIconsEnabled_: {type: Boolean},
+     };
+   }
+ 
+   protected accessor allEligibleTabs_: TabData[] = [];
+   protected accessor minViewportHeight_: number = 0;
++  private accessor searchQuery_: string = '';
+   protected accessor webuiRoundedIconsEnabled_: boolean =
+       loadTimeData.getBoolean('webuiRoundedIconsEnabled');
+   private apiProxy_: BrowserProxy = browserProxyFactory.getInstance();
+@@ -117,6 +119,22 @@
+ 
+     document.removeEventListener(
+         'visibilitychange', this.visibilityChangedListener_);
++  }
++
++  protected onSearchInput_(event: Event) {
++    this.searchQuery_ =
++        (event.currentTarget as HTMLInputElement).value;
++  }
++
++  protected get visibleEligibleTabs_(): TabData[] {
++    const query = this.searchQuery_.trim().toLowerCase();
++    if (!query) {
++      return this.allEligibleTabs_;
++    }
++    return this.allEligibleTabs_.filter(item => {
++      const tab = item.tab as Tab;
++      return `${tab.title} ${tab.url} ${item.hostname}`.toLowerCase().includes(query);
++    });
+   }
+ 
+   protected onCloseClick_() {
+diff --git a/chrome/browser/resources/tab_search/split_view/app.html.ts b/chrome/browser/resources/tab_search/split_view/app.html.ts
+--- a/chrome/browser/resources/tab_search/split_view/app.html.ts
++++ b/chrome/browser/resources/tab_search/split_view/app.html.ts
+@@ -12,6 +12,18 @@
+ export function getHtml(this: SplitNewTabPageAppElement) {
+   return html`<!--_html_template_start_-->
+ <div id="header" ?hidden="${this.allEligibleTabs_.length === 0}">
++  <div class="brand-row">
++    <div class="brand-mark" aria-hidden="true">W</div>
++    <div>
++      <div class="eyebrow">WHISTER SPLIT VIEW</div>
++      <div class="title">Choose a tab to pair</div>
++    </div>
++  </div>
++  <div class="search-row">
++    <input id="filter" type="search" placeholder="Find a tab by title or address"
++        aria-label="Find a tab to pair" @input="${this.onSearchInput_}">
++    <kbd>Alt+Shift+N</kbd>
++  </div>
+   <cr-icon-button id="closeButton"
+       iron-icon="${this.webuiRoundedIconsEnabled_ ? 'tab-search:close' :
+                                                     'tab-search:close-old'}"
+@@ -24,9 +36,9 @@
+     $i18n{splitViewCloseButtonAriaLabel}
+   </cr-tooltip>
+ </div>
+-<div class="tab-list" ?hidden="${this.allEligibleTabs_.length === 0}">
++<div class="tab-list" ?hidden="${this.visibleEligibleTabs_.length === 0}">
+   <selectable-lazy-list id="splitTabsList" class="scroller"
+-      .items="${this.allEligibleTabs_}" item-size="66"
++      .items="${this.visibleEligibleTabs_}" item-size="66"
+       max-height="${this.minViewportHeight_}" role="listbox"
+       .template="${(item: TabData, index: number) =>
+       html`
+diff --git a/chrome/browser/resources/tab_search/split_view/app.css b/chrome/browser/resources/tab_search/split_view/app.css
+--- a/chrome/browser/resources/tab_search/split_view/app.css
++++ b/chrome/browser/resources/tab_search/split_view/app.css
+@@ -13,11 +13,46 @@
+   display: flex;
+   flex-direction: column;
+   height: 100vh;
++  background:
++      radial-gradient(800px 420px at 100% 0%, rgba(37, 99, 235, .18),
++                      transparent 70%),
++      var(--color-tab-search-background);
+ }
+ 
+ #header {
+   display: flex;
+   flex-direction: column;
++  gap: 12px;
++  padding: 28px 20px 8px;
++  position: relative;
++}
++
++.brand-row {
++  align-items: center;
++  display: flex;
++  gap: 12px;
++  padding-inline-end: 44px;
++}
++
++.brand-mark {
++  align-items: center;
++  background: linear-gradient(145deg, #2563eb, #22b8cf);
++  border-radius: 10px;
++  box-shadow: 0 8px 24px rgba(37, 99, 235, .3);
++  color: white;
++  display: flex;
++  font-size: 15px;
++  font-weight: 700;
++  height: 32px;
++  justify-content: center;
++  width: 32px;
++}
++
++.eyebrow {
++  color: var(--cr-secondary-text-color);
++  font-size: 10px;
++  font-weight: 700;
++  letter-spacing: .14em;
+ }
+ 
+ picture {
+@@ -35,7 +70,10 @@
+   --cr-icon-button-size: 20px;
+   --cr-icon-button-icon-size: 16px;
+   align-self: flex-end;
+-  margin: 24px;
++  margin: 0;
++  position: absolute;
++  right: 16px;
++  top: 20px;
+ }
+ 
+ .title {
+@@ -46,6 +84,36 @@
+   font-weight: 500;
+   line-height: 24px;
+   margin: 0 16px;
++}
++
++.search-row {
++  align-items: center;
++  display: flex;
++  gap: 8px;
++}
++
++#filter {
++  background: var(--cr-card-background-color, rgba(255, 255, 255, .08));
++  border: 1px solid var(--cr-separator-color);
++  border-radius: 12px;
++  box-sizing: border-box;
++  color: var(--cr-primary-text-color);
++  flex: 1;
++  font: inherit;
++  min-height: 40px;
++  outline: none;
++  padding: 0 12px;
++}
++
++#filter:focus {
++  border-color: #60a5fa;
++  box-shadow: 0 0 0 2px rgba(96, 165, 250, .22);
++}
++
++kbd {
++  color: var(--cr-secondary-text-color);
++  font-size: 10px;
++  white-space: nowrap;
+ }
+ 
+ .body {

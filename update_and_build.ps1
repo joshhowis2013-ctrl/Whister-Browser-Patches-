@@ -54,7 +54,9 @@ $EnabledCommonPatchNames = @(
     "theme_stock_settings.patch",
     "degoogle_stock_settings.patch",
     "whister_customize_chrome.patch",
-    "whister_settings_page.patch"
+    "whister_settings_page.patch",
+    "whister_weather.patch",
+    "whister_split_tabs_ui.patch"
 )
 if (-not $UseStockNewTab) {
     $EnabledCommonPatchNames += "whister_new_tab.patch"
@@ -78,14 +80,34 @@ if ($DeferredCommonPatches) {
 }
 $ChannelPatches = Get-ChildItem -Path "$MyRepoDir\patches\$Channel\*.patch" -ErrorAction SilentlyContinue
 
+function Stage-AppliedPatch {
+    param([System.IO.FileInfo]$Patch)
+
+    $PatchPaths = Select-String -Path $Patch.FullName -Pattern '^diff --git a/(.+?) b/.+$' |
+        ForEach-Object { $_.Matches[0].Groups[1].Value }
+    if (-not $PatchPaths) {
+        throw "Patch $($Patch.Name) does not declare any files to stage."
+    }
+
+    git add --all -- $PatchPaths
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to stage applied patch $($Patch.Name). Stopping so the Chromium checkout remains consistent."
+    }
+}
+
 # Layer A: Shared Code Base Modifications
 if ($CommonPatches) {
     foreach ($Patch in $CommonPatches) {
         Write-Host "Applying Base: $($Patch.Name)" -ForegroundColor Green
-        git apply  --ignore-whitespace --unidiff-zero --recount --ignore-space-change "$($Patch.FullName)"
+        $ApplyArguments = @("--ignore-whitespace", "--unidiff-zero", "--recount", "--ignore-space-change")
+        if (Select-String -Path $Patch.FullName -Pattern '^index ' -Quiet) {
+            $ApplyArguments = @("--3way") + $ApplyArguments
+        }
+        & git apply @ApplyArguments "$($Patch.FullName)"
         if ($LASTEXITCODE -ne 0) {
             throw "Patch $($Patch.Name) failed to apply. Stopping so an incomplete Whister build is not produced."
         }
+        Stage-AppliedPatch $Patch
     }
 }
 
@@ -93,10 +115,15 @@ if ($CommonPatches) {
 if ($ChannelPatches) {
     foreach ($Patch in $ChannelPatches) {
         Write-Host "Applying $Channel Edge: $($Patch.Name)" -ForegroundColor Green
-        git apply --unidiff-zero --recount --ignore-space-change "$($Patch.FullName)"
+        $ApplyArguments = @("--unidiff-zero", "--recount", "--ignore-space-change")
+        if (Select-String -Path $Patch.FullName -Pattern '^index ' -Quiet) {
+            $ApplyArguments = @("--3way") + $ApplyArguments
+        }
+        & git apply @ApplyArguments "$($Patch.FullName)"
         if ($LASTEXITCODE -ne 0) {
             throw "Patch $($Patch.Name) failed to apply. Stopping so an incomplete Whister build is not produced."
         }
+        Stage-AppliedPatch $Patch
     }
 }
 # Layer C: Custom Brand Image Asset Overlays (PNG + ICO)
@@ -175,7 +202,7 @@ Copy-Item -Path $ConfigFile -Destination "$FullOutDirectory\args.gn" -Force
 Write-Host ">>> Configurations successfully applied to $BuildOutPath\args.gn" -ForegroundColor Green
 
 $UBlockBuildScript = Join-Path $MyRepoDir "prepare_ublock.ps1"
-& $UBlockBuildScript -ChromiumBuildDir $FullOutDirectory
+& $UBlockBuildScript -ChromiumBuildDir $FullOutDirectory -AllowFilterDownloads
 
 # 6. GENERATE BUILD TARGET ARCHITECTURE FILES AND COMPILE
 Write-Host ">>> Running GN Build File Generator..." -ForegroundColor Cyan

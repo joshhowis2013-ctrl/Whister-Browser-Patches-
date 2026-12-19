@@ -63,6 +63,7 @@
 
         <fieldset>
             <legend>Show on new tabs</legend>
+            <label class="visibility-option"><span>Minimal mode<small>Hide everything except search</small></span><input type="checkbox" data-minimal-mode></label>
             <label class="visibility-option"><span>Greeting</span><input type="checkbox" data-visibility="greeting" checked></label>
             <label class="visibility-option"><span>Clock</span><input type="checkbox" data-visibility="clock" checked></label>
             <label class="visibility-option"><span>Weather widget</span><input type="checkbox" data-visibility="weather" checked></label>
@@ -70,6 +71,10 @@
     </aside>
 
     <div class="ntp-container">
+        <div class="brand-mark" aria-label="Whister Browser">
+            <span class="brand-mark-icon" aria-hidden="true">W</span>
+            <span class="brand-mark-name">Whister</span>
+        </div>
         <h1 id="greeting">Good afternoon</h1>
         <div id="clock">12:00 PM</div>
 
@@ -91,12 +96,18 @@
         </section>
 
         <!-- Weather widget -->
-        <div class="weather-badge" id="weather-card">
+        <div class="weather-badge" id="weather-card" role="button" tabindex="0"
+             aria-controls="weather-forecast" aria-expanded="false">
             <span class="temp" id="weather-temp">--°C</span>
             <div class="weather-meta">
-                <span class="condition" id="weather-cond">Loading...</span>
+                <span class="condition" id="weather-cond">Set up local weather</span>
+                <span class="location" id="weather-location"></span>
             </div>
         </div>
+        <section class="weather-forecast" id="weather-forecast" hidden aria-label="Five-day weather forecast">
+            <div class="forecast-heading"><span>Five-day forecast</span><button id="weather-forecast-close" type="button">Close</button></div>
+            <div class="forecast-list" id="forecast-list"></div>
+        </section>
     </div>
 
     <script src="app.js"></script>

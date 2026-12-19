@@ -102,9 +102,75 @@ searchInput.addEventListener('keydown', function(e) {
 });
 
 
-// External weather requests are blocked from chrome:// WebUI pages by design.
-document.getElementById('weather-temp').textContent = '--°C';
-document.getElementById('weather-cond').textContent = 'Weather unavailable in this build';
+const weatherDescriptions = {
+    0: 'Clear sky',
+    1: 'Mainly clear',
+    2: 'Partly cloudy',
+    3: 'Overcast',
+    45: 'Foggy',
+    48: 'Icy fog',
+    51: 'Light drizzle',
+    53: 'Drizzle',
+    55: 'Heavy drizzle',
+    61: 'Light rain',
+    63: 'Rain',
+    65: 'Heavy rain',
+    71: 'Light snow',
+    73: 'Snow',
+    75: 'Heavy snow',
+    80: 'Rain showers',
+    81: 'Rain showers',
+    82: 'Heavy showers',
+    95: 'Thunderstorm',
+    96: 'Thunderstorm with hail',
+    99: 'Thunderstorm with hail'
+};
+
+function formatForecastDate(value) {
+    const date = new Date(`${value}T12:00:00`);
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString([], {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric'
+    });
+}
+
+function renderWeather(status, value) {
+    const temperature = document.getElementById('weather-temp');
+    const condition = document.getElementById('weather-cond');
+    const location = document.getElementById('weather-location');
+    const forecastList = document.getElementById('forecast-list');
+    if (!temperature || !condition || !location) return;
+    if (status !== 'ok' || !value || typeof value.temperature !== 'number') {
+        temperature.textContent = '--°C';
+        condition.textContent = status === 'setup_required' ?
+            'Choose a location in setup' : 'Weather unavailable';
+        location.textContent = '';
+        if (forecastList) forecastList.replaceChildren();
+        return;
+    }
+    temperature.textContent = `${Math.round(value.temperature)}°C`;
+    condition.textContent = weatherDescriptions[value.code] || 'Current conditions';
+    location.textContent = value.location || '';
+    if (!forecastList) return;
+    forecastList.replaceChildren();
+    for (const day of Array.isArray(value.forecast) ? value.forecast : []) {
+        if (!day || typeof day.date !== 'string') continue;
+        const row = document.createElement('div');
+        row.className = 'forecast-day';
+        const date = document.createElement('span');
+        date.textContent = formatForecastDate(day.date);
+        const forecastCondition = document.createElement('small');
+        forecastCondition.className = 'forecast-condition';
+        forecastCondition.textContent =
+            weatherDescriptions[day.code] || 'Conditions';
+        const temperatures = document.createElement('strong');
+        temperatures.textContent =
+            `${Math.round(day.max)}° / ${Math.round(day.min)}°`;
+        row.append(date, forecastCondition, temperatures);
+        forecastList.append(row);
+    }
+}
 
 window.whisterSettings = {
     onSettings(values) {
@@ -143,8 +209,37 @@ window.whisterSettings = {
             }
         }
         empty.hidden = grid.childElementCount > 0;
+    },
+    onWeather(status, value) {
+        renderWeather(status, value);
     }
 };
+
+const weatherCard = document.getElementById('weather-card');
+const weatherForecast = document.getElementById('weather-forecast');
+const weatherForecastClose = document.getElementById('weather-forecast-close');
+
+function setForecastOpen(open) {
+    if (!weatherCard || !weatherForecast) return;
+    weatherForecast.hidden = !open;
+    weatherCard.setAttribute('aria-expanded', String(open));
+}
+
+if (weatherCard) {
+    const toggleForecast = () => {
+        if (weatherForecast) setForecastOpen(weatherForecast.hidden);
+    };
+    weatherCard.addEventListener('click', toggleForecast);
+    weatherCard.addEventListener('keydown', function(event) {
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            toggleForecast();
+        }
+    });
+}
+if (weatherForecastClose) {
+    weatherForecastClose.addEventListener('click', () => setForecastOpen(false));
+}
 
 document.addEventListener('click', function(event) {
     const link = event.target instanceof Element
@@ -160,6 +255,7 @@ document.addEventListener('click', function(event) {
 if (window.chrome && typeof window.chrome.send === 'function') {
     window.chrome.send('getSettings');
     window.chrome.send('getBookmarks');
+    window.chrome.send('getWeather', [{mode: 'saved'}]);
 }
 
 const customizationStorageKey = 'whister-newtab-customization';
@@ -167,6 +263,7 @@ const wallpapers = ['dusk', 'aurora', 'ocean', 'grove', 'ember', 'rose', 'stone'
 const accents = ['blue', 'violet', 'cyan', 'mint', 'coral'];
 const visibilityDefaults = { greeting: true, clock: true, weather: true };
 const widgetIds = { greeting: 'greeting', clock: 'clock', weather: 'weather-card' };
+const minimalModeKey = 'minimalMode';
 const customizeToggle = document.getElementById('customize-toggle');
 const customizePanel = document.getElementById('customize-panel');
 const customizeClose = document.getElementById('customize-close');
@@ -223,6 +320,14 @@ function applyAccent(value) {
     return accent;
 }
 
+function applyMinimalMode(enabled) {
+    const minimal = enabled === true;
+    document.documentElement.dataset.minimalMode = String(minimal);
+    const control = document.querySelector('[data-minimal-mode]');
+    if (control) control.checked = minimal;
+    return minimal;
+}
+
 function openCustomization() {
     customizePanel.hidden = false;
     customizeToggle.setAttribute('aria-expanded', 'true');
@@ -248,8 +353,17 @@ function initCustomization() {
         wallpaper: applyWallpaper(saved.wallpaper),
         accent: applyAccent(saved.accent),
         visibility: Object.assign({}, visibilityDefaults, saved.visibility || {}),
-        photo: applyCustomBackground(saved.photo)
+        photo: applyCustomBackground(saved.photo),
+        minimalMode: applyMinimalMode(saved[minimalModeKey])
     };
+
+    const minimalModeControl = document.querySelector('[data-minimal-mode]');
+    if (minimalModeControl) {
+        minimalModeControl.addEventListener('change', function() {
+            state[minimalModeKey] = applyMinimalMode(minimalModeControl.checked);
+            saveCustomization(state);
+        });
+    }
 
     document.querySelectorAll('[data-visibility]').forEach(function(input) {
         const key = input.dataset.visibility;
