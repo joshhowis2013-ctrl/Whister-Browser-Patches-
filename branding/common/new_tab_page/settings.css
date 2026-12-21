@@ -566,6 +566,20 @@ html[data-theme="light"] .weather-candidates select { border-color: #cbd1df; bac
   color: #cbd5e1;
 }
 
+.automatic-update-disabled {
+  opacity: .48;
+  filter: grayscale(1);
+  cursor: not-allowed;
+}
+
+.automatic-update-disabled:hover {
+  background: transparent;
+}
+
+.automatic-update-disabled button:disabled {
+  cursor: not-allowed;
+}
+
 .update-notice {
   display: flex;
   align-items: center;
