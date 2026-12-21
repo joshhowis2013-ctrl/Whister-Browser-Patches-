@@ -8,6 +8,15 @@ const items = Array.from(document.querySelectorAll('.card, .row'));
 const sections = Array.from(document.querySelectorAll('section'));
 const controls = Array.from(document.querySelectorAll('[data-key]'));
 let weatherCandidates = [];
+
+function updateToolbarPreview(enabled, mode = 0) {
+  const preview = document.querySelector('.toolbar-preview');
+  if (preview) {
+    preview.dataset.mode = String(mode);
+    preview.dataset.preview = mode === 1 || (mode === 0 && !enabled) ? 'visible' : 'hidden';
+  }
+}
+
 function applyTheme(value) {
   const theme = Number(value);
   const prefersLight = window.matchMedia('(prefers-color-scheme: light)').matches;
@@ -65,7 +74,7 @@ window.whisterSettings = {
       if (!candidate || typeof candidate.name !== 'string') continue;
       weatherCandidates.push(candidate);
       const option = document.createElement('option');
-      option.textContent = [candidate.name, candidate.admin1, candidate.country]
+      option.textContent = [candidate.name, candidate.region, candidate.country]
         .filter(Boolean).join(', ');
       option.value = String(weatherCandidates.length - 1);
       candidateSelect.appendChild(option);
@@ -91,6 +100,9 @@ window.whisterSettings = {
         el.value = value;
       }
     }
+    updateToolbarPreview(
+      Boolean(values['whister.dynamic_tab_strip']),
+      Number(values['whister.top_bar_mode'] ?? 0));
     applyTheme(values['browser.theme.color_scheme2']);
   },
   onUpdateCheckResult(status, version, installerUrl, sha256, size) {
@@ -145,6 +157,7 @@ window.whisterSettings = {
         !hashText) return;
 
     downloadButton.disabled = status === 'downloading';
+    downloadButton.classList.toggle('loading', status === 'downloading');
     checkButton.disabled = status === 'downloading';
     switch (status) {
       case 'downloading':
@@ -183,13 +196,33 @@ for (const el of controls) {
     } else {
       value = el.value.trim();
     }
+    if (el.dataset.key === 'whister.dynamic_tab_strip') {
+      updateToolbarPreview(
+        Boolean(value),
+        Number(document.querySelector('[data-key="whister.top_bar_mode"]')?.value || 0));
+    } else if (el.dataset.key === 'whister.top_bar_mode') {
+      updateToolbarPreview(
+        Boolean(document.querySelector('[data-key="whister.dynamic_tab_strip"]')?.checked),
+        Number(value));
+    }
     sendMessage('setSetting', [el.dataset.key, value]);
   });
+}
+
+const updateCheckStorageKey = 'whister.updates.lastCheck';
+const updateCheckInterval = 24 * 60 * 60 * 1000;
+function maybeCheckForUpdates() {
+  const lastCheck = Number(localStorage.getItem(updateCheckStorageKey) || 0);
+  if (Date.now() - lastCheck >= updateCheckInterval) {
+    localStorage.setItem(updateCheckStorageKey, String(Date.now()));
+    sendMessage('checkWhisterUpdates');
+  }
 }
 
 sendMessage('getSettings');
 sendMessage('getAboutInfo');
 sendMessage('getSearchEngines');
+maybeCheckForUpdates();
 if (document.getElementById('weather-status')) {
   sendMessage('getWeather', [{mode: 'saved'}]);
 }
@@ -214,6 +247,7 @@ if (updateButton) {
     updateButton.disabled = true;
     document.getElementById('update-download-row').hidden = true;
     document.getElementById('update-install-row').hidden = true;
+    localStorage.setItem(updateCheckStorageKey, String(Date.now()));
     sendMessage('checkWhisterUpdates');
   });
 }
@@ -230,6 +264,12 @@ if (verifyUpdateButton) {
 const installUpdateButton = document.getElementById('install-verified-btn');
 if (installUpdateButton) {
   installUpdateButton.addEventListener('click', () => {
+    if (!window.confirm(
+        'Install the verified Whister update now? The browser will close and the update will run quietly.')) {
+      return;
+    }
+    installUpdateButton.classList.add('loading');
+    installUpdateButton.disabled = true;
     sendMessage('installVerifiedWhisterUpdate');
   });
 }
@@ -291,7 +331,7 @@ if (steps.length) {
       weatherCandidateButton.disabled = true;
       sendMessage('getWeather', [{
         mode: 'city',
-        location: [candidate.name, candidate.admin1, candidate.country]
+        location: [candidate.name, candidate.region, candidate.country]
           .filter(Boolean).join(', '),
         latitude: candidate.latitude,
         longitude: candidate.longitude

@@ -1,3 +1,5 @@
+// Copyright 2026 Whister Software
+
 #include "chrome/browser/ui/webui/whister/whister_settings_handler.h"
 #include <cmath>
 #include <limits>
@@ -17,8 +19,10 @@
 #include <string>
 #include <utility>
 
+#include "base/base64.h"
 #include "base/functional/bind.h"
 #include "base/files/file_path.h"
+#include "base/containers/span.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -34,6 +38,8 @@
 #include "components/bookmarks/browser/bookmark_node.h"
 #include "components/prefs/pref_service.h"
 #include "crypto/secure_hash.h"
+#include "crypto/ecdsa_utils.h"
+#include "crypto/sign.h"
 #include "components/search_engines/choice_made_location.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
@@ -59,9 +65,15 @@ namespace whister {
     constexpr char kUpdateManifestUrl[] =
         "https://beta-updates.whisterbrowser.com/win/beta/manifest.json";
     constexpr char kUpdateHost[] = "beta-updates.whisterbrowser.com";
+    constexpr char kUpdatePathPrefix[] = "/win/beta/WhisterSetup-";
+    constexpr char kUpdatePathSuffix[] = ".exe";
+    constexpr char kManifestPublicKeySpkiBase64[] =
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEURSVw2L2KyL8VLH6Lm4E5H8b7b3B5hAMCMT6s3oJ0RxgqS6yk+J7U9wLh4yKxMrA9Xw3WK75F2Nvg5sBnla8IA==";
     constexpr int64_t kMaximumInstallerSize = 1024LL * 1024 * 1024;
     constexpr size_t kMaximumBookmarks = 12;
     constexpr char kWeatherLocationPref[] = "whister.weather.location";
+    constexpr char kDynamicTabStripPref[] = "whister.dynamic_tab_strip";
+    constexpr char kTopBarModePref[] = "whister.top_bar_mode";
     constexpr char kOpenMeteoGeocodingHost[] = "geocoding-api.open-meteo.com";
     constexpr char kOpenMeteoForecastHost[] = "api.open-meteo.com";
 
@@ -71,6 +83,49 @@ namespace whister {
                            [](char character) {
                                return base::IsHexDigit(character);
                            });
+    }
+
+    bool VerifyManifestSignature(const base::DictValue& manifest,
+                                 const base::DictValue& installer,
+                                 const std::string& published_at,
+                                 const std::string& signature) {
+        const std::string* channel = manifest.FindString("channel");
+        const std::string* version = manifest.FindString("version");
+        const std::string* url = installer.FindString("url");
+        const std::string* sha256 = installer.FindString("sha256");
+        const std::optional<int> size = installer.FindInt("size");
+        if (!channel || !version || !url || !sha256 || !size) {
+            return false;
+        }
+
+        std::string public_key_bytes;
+        if (!base::Base64Decode(kManifestPublicKeySpkiBase64,
+                                &public_key_bytes)) {
+            return false;
+        }
+        std::string signature_bytes;
+        if (!base::Base64Decode(signature, &signature_bytes)) {
+            return false;
+        }
+        const std::optional<crypto::keypair::PublicKey> public_key =
+            crypto::keypair::PublicKey::FromSubjectPublicKeyInfo(
+                base::as_byte_span(public_key_bytes));
+        if (!public_key) {
+            return false;
+        }
+        const std::optional<std::vector<uint8_t>> der_signature =
+            crypto::ConvertEcdsaRawSignatureToDer(
+                *public_key, base::as_byte_span(signature_bytes));
+        if (!der_signature) {
+            return false;
+        }
+
+        const std::string payload =
+            "1\n" + *channel + "\n" + *version + "\n" + published_at + "\n" +
+            *url + "\n" + *sha256 + "\n" + base::NumberToString(*size) + "\n";
+        return crypto::sign::Verify(crypto::sign::ECDSA_SHA256, *public_key,
+                                    base::as_byte_span(payload),
+                                    base::as_byte_span(*der_signature));
     }
 
     void AppendBookmarks(const bookmarks::BookmarkNode* folder,
@@ -153,6 +208,8 @@ namespace whister {
             { "autofill.credit_card_enabled", Type::kBool },
             { "credentials_enable_service", Type::kBool },
             { "safebrowsing.enabled", Type::kBool },
+            { kDynamicTabStripPref, Type::kBool },
+            { kTopBarModePref, Type::kInt, 0, 2 },
         };
 
         const Setting* FindSetting(const std::string& key) {
@@ -189,6 +246,11 @@ namespace whister {
         web_ui()->RegisterMessageCallback(
             "setSearchEngine",
             base::BindRepeating(&WhisterSettingsHandler::HandleSetSearchEngine,
+                base::Unretained(this)));
+        web_ui()->RegisterMessageCallback(
+            "searchWithEngine",
+            base::BindRepeating(
+                &WhisterSettingsHandler::HandleSearchWithEngine,
                 base::Unretained(this)));
         web_ui()->RegisterMessageCallback(
             "navigateToUrl",
@@ -285,6 +347,40 @@ namespace whister {
             }
         }
         SendSearchEngines();
+    }
+
+    void WhisterSettingsHandler::HandleSearchWithEngine(
+        const base::ListValue& args) {
+        if (args.size() != 2 || !args[0].is_int() || !args[1].is_string() ||
+            args[1].GetString().empty() || args[1].GetString().size() > 2048) {
+            return;
+        }
+        TemplateURLService* service =
+            TemplateURLServiceFactory::GetForProfile(Profile::FromWebUI(web_ui()));
+        if (!service || !service->loaded()) {
+            return;
+        }
+        if (!list_controller_) {
+            list_controller_ = std::make_unique<KeywordEditorController>(
+                Profile::FromWebUI(web_ui()));
+        }
+        TemplateURL* engine = list_controller_->GetTemplateURL(
+            TemplateURLID(static_cast<int64_t>(args[0].GetInt())));
+        if (!engine || !service->ShowInDefaultList(engine)) {
+            return;
+        }
+        TemplateURLRef::SearchTermsArgs search_terms_args(
+            base::UTF8ToUTF16(args[1].GetString()));
+        const GURL search_url(engine->url_ref().ReplaceSearchTerms(
+            search_terms_args, service->search_terms_data()));
+        if (!search_url.is_valid() || !search_url.SchemeIsHTTPOrHTTPS()) {
+            return;
+        }
+        web_ui()->GetWebContents()->OpenURL(
+            content::OpenURLParams::CreateBrowserInitiated(
+                search_url, WindowOpenDisposition::kCurrentTab,
+                ui::PAGE_TRANSITION_TYPED),
+            /*navigation_handle_callback=*/{});
     }
 
     void WhisterSettingsHandler::SendSearchEngines() {
@@ -645,7 +741,7 @@ namespace whister {
                 item.Set("name", *candidate_name);
                 item.Set("latitude", *candidate_latitude);
                 item.Set("longitude", *candidate_longitude);
-                item.Set("admin1",
+                item.Set("region",
                          candidate->FindString("admin1")
                              ? *candidate->FindString("admin1")
                              : std::string());
@@ -802,6 +898,10 @@ namespace whister {
             manifest ? manifest->FindString("channel") : nullptr;
         const std::string* version =
             manifest ? manifest->FindString("version") : nullptr;
+        const std::string* published_at =
+            manifest ? manifest->FindString("publishedAt") : nullptr;
+        const std::string* signature =
+            manifest ? manifest->FindString("signature") : nullptr;
         const std::string* url =
             installer ? installer->FindString("url") : nullptr;
         const std::string* sha256 =
@@ -822,7 +922,11 @@ namespace whister {
             !IsValidSha256(*sha256) || !size || *size <= 0 ||
             *size > kMaximumInstallerSize ||
             installer_url.path() !=
-                "/win/beta/WhisterSetup-" + *version + ".exe") {
+                kUpdatePathPrefix + *version + kUpdatePathSuffix ||
+            !published_at || published_at->empty() || !signature ||
+            signature->empty() ||
+            !VerifyManifestSignature(*manifest, *installer, *published_at,
+                                     *signature)) {
             web_ui()->CallJavascriptFunctionUnsafe(
                 "whisterSettings.onUpdateCheckResult",
                 base::Value("error"), base::Value(""), base::Value(""),
@@ -954,6 +1058,8 @@ namespace whister {
         base::LaunchOptions options;
         options.start_hidden = false;
         base::CommandLine command(verified_installer_path_);
+        command.AppendArg("/S");
+        command.AppendArg("--quiet");
         const base::Process process = base::LaunchProcess(command, options);
         web_ui()->CallJavascriptFunctionUnsafe(
             "whisterSettings.onUpdateDownloadResult",

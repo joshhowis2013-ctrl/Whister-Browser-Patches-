@@ -17,7 +17,7 @@ if ($Channel -eq "stable") {
     $BuildOutPath = "out\StableRelease"
     $ConfigFile = "$MyRepoDir\config\stable_args.gn"
 } else {
-    $TargetChromiumVersion = "refs/tags/160.0.8171.0"
+    $TargetChromiumVersion = "refs/tags/160.0.8171.1"
     $BuildOutPath = "out\BetaRelease"
     $ConfigFile = "$MyRepoDir\config\beta_args.gn"
 }
@@ -42,6 +42,31 @@ git fetch origin "$TargetChromiumVersion`:$TargetChromiumVersion" --no-tags
 git checkout $TargetChromiumVersion
 gclient sync --with_branch_heads --with_tags --jobs=4 --force --no-history
 
+# Give Whister releases a higher patch revision than the upstream Chromium tag.
+# This keeps updater comparisons monotonic without pretending to be an upstream
+# Chromium release.
+$VersionFile = "$ChromiumSrcDir\chrome\VERSION"
+$VersionLines = Get-Content $VersionFile
+$VersionParts = @{}
+foreach ($VersionLine in $VersionLines) {
+    if ($VersionLine -match '^(MAJOR|MINOR|BUILD|PATCH)=(\d+)$') {
+        $VersionParts[$matches[1]] = [int]$matches[2]
+    }
+}
+foreach ($RequiredVersionPart in @("MAJOR", "MINOR", "BUILD", "PATCH")) {
+    if (-not $VersionParts.ContainsKey($RequiredVersionPart)) {
+        throw "Chromium version file is missing ${RequiredVersionPart}: $VersionFile"
+    }
+}
+$VersionParts["PATCH"]++
+@(
+    "MAJOR=$($VersionParts.MAJOR)"
+    "MINOR=$($VersionParts.MINOR)"
+    "BUILD=$($VersionParts.BUILD)"
+    "PATCH=$($VersionParts.PATCH)"
+) | Set-Content -Path $VersionFile -Encoding ascii
+Write-Host ">>> Whister release version: $($VersionParts.MAJOR).$($VersionParts.MINOR).$($VersionParts.BUILD).$($VersionParts.PATCH)" -ForegroundColor Green
+
 
 # 4. APPLY LAYERED PATCH MODULES
 Write-Host ">>> Merging shared features..." -ForegroundColor Cyan
@@ -50,11 +75,14 @@ $EnabledCommonPatchNames = @(
     "degoogle_missing_api_keys_infobar.patch",
     "degoogle_settings_interface.patch",
     "theme_native_top_bar.patch",
+    "whister_dynamic_tab_bar.patch",
+    "whister_stock_settings_preview.patch",
     "inject_whister_theme.patch",
     "theme_stock_settings.patch",
     "degoogle_stock_settings.patch",
     "whister_customize_chrome.patch",
     "whister_settings_page.patch",
+    "whister_stock_weather.patch",
     "whister_weather.patch",
     "whister_split_tabs_ui.patch"
 )
@@ -129,12 +157,29 @@ if ($ChannelPatches) {
 # Layer C: Custom Brand Image Asset Overlays (PNG + ICO)
 $CustomAssetsDir = "$MyRepoDir\branding\common\Assets"
 $GoogleThemeDir = "$ChromiumSrcDir\chrome\app\theme\chromium"
+$WindowsThemeDir = "$GoogleThemeDir\win"
 $BrandingImageDir = "$ChromiumSrcDir\chrome\app\theme\default_100_percent\chromium"
 
 if (Test-Path $CustomAssetsDir) {
     Write-Host ">>> Overwriting default logo assets and Windows binaries with Whister branding graphics..." -ForegroundColor Green
-    # Copy all PNGs and the Windows .ico file directly over the defaults
-    Copy-Item -Path "$CustomAssetsDir\*.*" -Destination $GoogleThemeDir -Force
+    @"
+COMPANY_FULLNAME=Whister Software
+COMPANY_SHORTNAME=Whister
+PRODUCT_FULLNAME=Whister Browser
+PRODUCT_SHORTNAME=Whister
+PRODUCT_INSTALLER_FULLNAME=Whister Browser Installer
+PRODUCT_INSTALLER_SHORTNAME=Whister Installer
+COPYRIGHT=Copyright @LASTCHANGE_YEAR@ Whister Software. All rights reserved.
+MAC_BUNDLE_ID=com.whister.browser
+MAC_CREATOR_CODE=Whst
+MAC_TEAM_ID=
+"@ | Set-Content -Path "$GoogleThemeDir\BRANDING" -Encoding ascii
+    # Stage only the browser's intended stock theme assets. The 128px artwork
+    # is reserved for branded pages and must not become the toolbar logo.
+    foreach ($AssetName in @("chromium.ico", "logo_chromium_color.png", "product_logo_32.png")) {
+        $DestinationDir = if ($AssetName -eq "chromium.ico") { $WindowsThemeDir } else { $GoogleThemeDir }
+        Copy-Item -Path "$CustomAssetsDir\$AssetName" -Destination $DestinationDir -Force
+    }
     Copy-Item -Path "$CustomAssetsDir\product_logo_32.png" `
         -Destination "$GoogleThemeDir\product_logo_32_beta.png" -Force
 
@@ -167,6 +212,10 @@ foreach ($FileName in @("settings.html", "settings.css", "settings.js", "setup.h
     }
     Copy-Item -Path $SourceFile -Destination $WhisterNewTabDest -Force
 }
+Copy-Item -LiteralPath (Join-Path $MyRepoDir "branding\common\Assets\Ublock-whister.png") `
+    -Destination (Join-Path $WhisterNewTabDest "Ublock-whister.png") -Force
+Copy-Item -LiteralPath (Join-Path $WhisterNewTabSrc "whister-logo.png") `
+    -Destination (Join-Path $WhisterNewTabDest "whister-logo.png") -Force
 
 if (-not $UseStockNewTab) {
     Write-Host ">>> Whister new-tab UI staged for chrome://newtab." -ForegroundColor Green

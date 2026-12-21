@@ -1,0 +1,89 @@
+diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -2126,6 +2126,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
+   capture_policy::RegisterProfilePrefs(registry);
+   certificate_transparency::prefs::RegisterPrefs(registry);
+   ChromeContentBrowserClient::RegisterProfilePrefs(registry);
++  registry->RegisterBooleanPref("whister.dynamic_tab_strip", true);
++  registry->RegisterIntegerPref("whister.top_bar_mode", 0);
+   chrome_labs_prefs::RegisterProfilePrefs(registry);
+   ChromeLocationBarModelDelegate::RegisterProfilePrefs(registry);
+   content_settings::CookieSettings::RegisterProfilePrefs(registry);
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -1070,6 +1070,14 @@ BrowserView::BrowserView(BrowserWindowInterface* browser)
+       prefs::kFullscreenAllowed,
+       base::BindRepeating(&BrowserView::UpdateFullscreenAllowedFromPolicy,
+                           base::Unretained(this), CanFullscreen()));
++  registrar_.Add(
++      "whister.dynamic_tab_strip",
++      base::BindRepeating(&BrowserView::OnWhisterDynamicTabStripChanged,
++                          base::Unretained(this)));
++  registrar_.Add(
++      "whister.top_bar_mode",
++      base::BindRepeating(&BrowserView::OnWhisterDynamicTabStripChanged,
++                          base::Unretained(this)));
+   UpdateFullscreenAllowedFromPolicy(CanFullscreen());
+ 
+   WebUIContentsPreloadManager::GetInstance()->WarmupForBrowser(browser_.get());
+@@ -1267,7 +1275,7 @@ ClientFrameElementInfo BrowserView::GetFrameElementInfo() const {
+   // So return what the tabstrip height _ought_ to be right now.
+   ClientFrameElementInfo info;
+   info.tabstrip_preferred_height =
+-      ShouldDrawTabStrip() && !ShouldDrawVerticalTabStrip() &&
++      GetTabStripVisible() && !ShouldDrawVerticalTabStrip() &&
+               horizontal_tab_strip_region_view_ &&
+               horizontal_tab_strip_region_view_->GetTabStripView()
+           ? horizontal_tab_strip_region_view_->GetTabStripView()
+@@ -1395,11 +1403,26 @@ BrowserView::GetExclusiveAccessBubbleViewsContextForTesting() {
+   return exclusive_access_context_.get();
+ }
+ 
++void BrowserView::OnWhisterDynamicTabStripChanged() {
++  InvalidateLayout();
++}
++
+ bool BrowserView::GetTabStripVisible() const {
+   if (!ShouldDrawTabStrip()) {
+     return false;
+   }
+ 
++  const int top_bar_mode =
++      GetProfile()->GetPrefs()->GetInteger("whister.top_bar_mode");
++  const bool adaptive_tabs =
++      top_bar_mode == 2 ||
++      (top_bar_mode == 0 &&
++       GetProfile()->GetPrefs()->GetBoolean("whister.dynamic_tab_strip"));
++  if (adaptive_tabs &&
++      browser_->GetTabStripModel()->count() < 2) {
++    return false;
++  }
++
+   // In non-fullscreen the tabstrip should always be visible.
+   auto* const immersive_mode_controller =
+       ImmersiveModeController::From(browser());
+@@ -3666,6 +3689,11 @@ void BrowserView::OnTabStripModelChanged(
+     TabStripModel* tab_strip_model,
+     const TabStripModelChange& change,
+     const TabStripSelectionChange& selection) {
++  if (GetProfile()->GetPrefs()->GetInteger("whister.top_bar_mode") == 2 ||
++      GetProfile()->GetPrefs()->GetBoolean("whister.dynamic_tab_strip")) {
++    InvalidateLayout();
++  }
++
+   // When the active tab changes, elements in the omnibox can change, which
+   // can change its preferred size. Re-lay-out the toolbar to reflect the
+   // possible change.
+diff --git a/chrome/browser/ui/views/frame/browser_view.h b/chrome/browser/ui/views/frame/browser_view.h
+--- a/chrome/browser/ui/views/frame/browser_view.h
++++ b/chrome/browser/ui/views/frame/browser_view.h
+@@ -1095,6 +1095,7 @@ class BrowserView : public BrowserWindow,
+   // prevent policy from incorrectly allowing the browser to enter fullscreen
+   // when it should not be able to.
+   void UpdateFullscreenAllowedFromPolicy(bool allowed_without_policy);
++  void OnWhisterDynamicTabStripChanged();
+ 
+   // Called when the a viz frame that contains the first paint of this browser
+   // view is successfully painted onto the screen for the first time.

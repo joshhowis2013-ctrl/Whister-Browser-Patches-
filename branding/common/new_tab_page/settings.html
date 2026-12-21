@@ -10,10 +10,14 @@
   <div class="glow" aria-hidden="true"></div>
   <div class="layout">
     <nav class="side" aria-label="Settings sections">
-      <div class="brand"><span class="mark">W</span><span>Whister</span></div>
+      <div class="brand">
+        <img class="brand-logo" src="whister-logo.png" alt="">
+        <span>Whister</span>
+      </div>
       <a href="#search">Search</a>
       <a href="#weather">Weather</a>
       <a href="#appearance">Appearance</a>
+      <a href="#top-bar">Top bar</a>
       <a href="#startup">Startup</a>
       <a href="#privacy">Privacy</a>
       <a href="#autofill">Autofill</a>
@@ -98,6 +102,31 @@
         </div>
       </section>
 
+      <section id="top-bar">
+        <h2>Top bar</h2>
+        <div class="panel">
+          <label class="row"><span><b>Top bar mode</b><small>Choose how Whister balances tabs and workspace</small></span>
+            <select data-key="whister.top_bar_mode" data-type="int" aria-label="Top bar mode">
+              <option value="0">Device</option>
+              <option value="1">Always show tabs</option>
+              <option value="2">Adaptive</option>
+            </select></label>
+          <label class="row"><span><b>Dynamic tabs</b><small>Hide the tab strip with one tab and show it when two or more tabs are open</small></span>
+            <input class="switch" type="checkbox" data-key="whister.dynamic_tab_strip"></label>
+          <div class="toolbar-preview-wrap">
+            <b>Top bar preview</b>
+            <div class="toolbar-preview" data-preview="hidden" data-mode="0" aria-label="Top bar preview">
+              <div class="preview-tabs">
+                <span class="preview-tab">Whister</span>
+                <span class="preview-tab extra">New tab</span>
+              </div>
+              <div class="preview-omnibox"><span class="preview-mark">W</span><span>Search or enter an address</span></div>
+            </div>
+            <small class="preview-caption">Device mode follows the Dynamic tabs switch. Adaptive mode shows tabs when two or more tabs are open.</small>
+          </div>
+        </div>
+      </section>
+
       <section id="startup">
         <h2>Startup</h2>
         <div class="panel">
@@ -164,7 +193,7 @@
       <section id="about">
         <h2>About</h2>
         <div class="panel about">
-          <span class="mark big">W</span>
+          <img class="about-logo" src="whister-logo.png" alt="">
           <div>
             <b>Whister Browser <em class="tag">Beta</em></b>
             <small>Fast, private and a little bit cheeky. Built in the open, one rebuild at a time.</small>
@@ -175,6 +204,13 @@
         <div class="panel">
           <div class="row static"><span><b>Latest beta builds</b><small>Browse the current Whister release and installer.</small></span>
             <a id="latest-build-link" class="pill" href="https://whisterbeta.whisterbrowser.com/" data-webui-navigate>Get latest build</a></div>
+        </div>
+
+        <div class="panel">
+        <div class="row static">
+          <span><b>Whister Security Center</b><small>Review incidents, account security, and browser protection status.</small></span>
+          <a class="pill" href="https://security.whisterbrowser.com/" data-webui-navigate>Open Security Center</a>
+        </div>
         </div>
 
         <div class="panel">
@@ -205,6 +241,7 @@
           <div class="row static"><span><b>Build type</b></span><code data-about="build">...</code></div>
           <div class="row static"><span><b>Profile folder</b></span><code data-about="profile">...</code></div>
         </div>
+        <p class="copyright-note">Copyright 2026 Whister Software. Whister Browser is built on Chromium.</p>
       </section>
 
       <p id="empty" hidden>Nothing matches that. Try a different word.</p>

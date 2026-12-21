@@ -1,0 +1,96 @@
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.css b/chrome/browser/resources/settings/appearance_page/appearance_page.css
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.css
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.css
+@@ -46,3 +46,65 @@
+ .indented-rows .cr-row {
+   padding-inline-start: 0;
+ }
++
++.whister-tab-preview {
++  border-top: var(--cr-separator-line);
++  padding: 16px 0;
++}
++
++.whister-tab-preview-window {
++  display: flex;
++  height: 96px;
++  overflow: hidden;
++  border: 1px solid var(--cr-separator-color);
++  border-radius: 12px;
++  background: var(--cr-card-background-color);
++}
++
++.whister-tab-preview-rail {
++  display: flex;
++  width: 112px;
++  flex-direction: column;
++  gap: 5px;
++  padding: 8px;
++  background: var(--cr-hover-background-color);
++}
++
++.whister-tab-preview-tab {
++  overflow: hidden;
++  padding: 6px 8px;
++  border-radius: 7px;
++  color: var(--cr-secondary-text-color);
++  font-size: 11px;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++}
++
++.whister-tab-preview-tab.active {
++  background: var(--cr-selected-background-color);
++  color: var(--cr-primary-text-color);
++}
++
++.whister-tab-preview-plus {
++  align-self: center;
++  color: var(--cr-secondary-text-color);
++  font-size: 18px;
++}
++
++.whister-tab-preview-page {
++  flex: 1;
++  padding: 10px;
++}
++
++.whister-tab-preview-bar {
++  width: 72%;
++  height: 12px;
++  border-radius: 999px;
++  background: var(--cr-separator-color);
++}
++
++.whister-tab-preview-content {
++  width: 92%;
++  height: 42px;
++  margin-top: 12px;
++  border-radius: 8px;
++  background: var(--cr-hover-background-color);
++}
+diff --git a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+@@ -170,6 +170,21 @@ export function getHtml(this: SettingsAppearancePageElement) {
+               this.onTabStripPositionSettingsControlChange_}">
+       </settings-dropdown-menu>
+     </div>
++    ${this.verticalTabsEnabledPref_?.value ? html`
++      <div class="whister-tab-preview" aria-label="$i18n{tabStripPosition}">
++        <div class="whister-tab-preview-window">
++          <div class="whister-tab-preview-rail">
++            <span class="whister-tab-preview-tab active">Whister</span>
++            <span class="whister-tab-preview-tab">New tab</span>
++            <span class="whister-tab-preview-plus">+</span>
++          </div>
++          <div class="whister-tab-preview-page">
++            <div class="whister-tab-preview-bar"></div>
++            <div class="whister-tab-preview-content"></div>
++          </div>
++        </div>
++      </div>
++    ` : ''}
+     <div class="list-frame indented-toggles"
+         ?hidden="${!this.verticalTabsEnabledPref_?.value}">
+       ${this.showVerticalTabsExpandOnHoverSetting_() ? html`
