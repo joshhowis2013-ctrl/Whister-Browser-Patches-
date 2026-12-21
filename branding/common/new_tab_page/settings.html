@@ -240,13 +240,13 @@
             </span>
             <button id="check-updates-btn" class="whister-btn-primary">Check now</button>
           </div>
-          <div class="row static" id="update-download-row" hidden>
-            <span><b>Verify installer</b><small>Download the release and compare its SHA-256 checksum. It will not install until you choose.</small></span>
-            <button id="download-verify-btn" class="whister-btn-primary">Download &amp; verify</button>
+          <div class="row static update-paused-disabled" id="update-download-row" hidden aria-disabled="true">
+            <span><b>Verify installer</b><small>Unavailable while automatic delivery is paused.</small></span>
+            <button id="download-verify-btn" class="whister-btn-primary" disabled>Download &amp; verify</button>
           </div>
-          <div class="row static" id="update-install-row" hidden>
-            <span><b>SHA-256 verified</b><small id="update-sha256"></small></span>
-            <button id="install-verified-btn" class="whister-btn-primary">Open installer</button>
+          <div class="row static update-paused-disabled" id="update-install-row" hidden aria-disabled="true">
+            <span><b>SHA-256 verified</b><small id="update-sha256">Installer actions are paused until release validation is complete.</small></span>
+            <button id="install-verified-btn" class="whister-btn-primary" disabled>Open installer</button>
           </div>
         </div>
 

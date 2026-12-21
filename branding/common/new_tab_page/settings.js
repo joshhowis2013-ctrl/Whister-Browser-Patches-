@@ -131,12 +131,12 @@ window.whisterSettings = {
         installRow.hidden = true;
         break;
       case 'update_available':
-        statusText.textContent = `Whister ${version} is available. Download and verify it before installing.`;
+        statusText.textContent = `Whister ${version} is available. Installer actions remain paused while release validation completes.`;
         latestLink.href = installerUrl;
         latestLink.textContent = `Download ${version}`;
         downloadRow.hidden = false;
         installRow.hidden = true;
-        downloadButton.disabled = false;
+        downloadButton.disabled = true;
         downloadButton.dataset.expectedHash = sha256;
         downloadButton.dataset.expectedSize = String(size);
         if (notice && noticeTitle && noticeText && noticeAction) {
@@ -169,7 +169,7 @@ window.whisterSettings = {
     if (!statusText || !downloadButton || !checkButton || !downloadRow || !installRow ||
         !hashText) return;
 
-    downloadButton.disabled = status === 'downloading';
+    downloadButton.disabled = true;
     downloadButton.classList.toggle('loading', status === 'downloading');
     checkButton.disabled = status === 'downloading';
     switch (status) {

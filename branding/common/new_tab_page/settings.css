@@ -580,6 +580,28 @@ html[data-theme="light"] .weather-candidates select { border-color: #cbd1df; bac
   cursor: not-allowed;
 }
 
+.update-paused-disabled {
+  opacity: .42;
+  filter: grayscale(1);
+  cursor: not-allowed;
+}
+
+.update-paused-disabled:hover {
+  background: transparent;
+}
+
+.update-paused-disabled button:disabled {
+  background: #394150;
+  color: #a7b0bf;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+html[data-theme="light"] .update-paused-disabled button:disabled {
+  background: #d8dce8;
+  color: #7b8498;
+}
+
 .update-notice {
   display: flex;
   align-items: center;
