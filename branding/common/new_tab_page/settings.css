@@ -518,6 +518,60 @@ html[data-theme="light"] .weather-candidates select { border-color: #cbd1df; bac
   background: #2a2d3f;
   color: #94a3b8;
   cursor: not-allowed;
+}
+
+.update-notice-panel {
+  border-color: rgba(96, 165, 250, .55);
+  background: linear-gradient(135deg, rgba(30, 64, 175, .18), rgba(15, 23, 42, .72));
+}
+
+.update-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.update-notice > span:nth-child(2) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.update-notice b {
+  color: #dbeafe;
+}
+
+.update-notice small {
+  color: #a9bad1;
+}
+
+.update-notice-dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: #60a5fa;
+  box-shadow: 0 0 0 5px rgba(96, 165, 250, .14);
+  animation: update-notice-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes update-notice-pulse {
+  50% { opacity: .45; transform: scale(.75); }
+}
+
+html[data-theme="light"] .update-notice-panel {
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+html[data-theme="light"] .update-notice b {
+  color: #1e3a8a;
+}
+
+html[data-theme="light"] .update-notice small {
+  color: #46506a;
   transform: none;
   box-shadow: none;
 }

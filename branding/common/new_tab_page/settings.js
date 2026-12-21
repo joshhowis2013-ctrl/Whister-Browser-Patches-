@@ -112,11 +112,16 @@ window.whisterSettings = {
     const downloadButton = document.getElementById('download-verify-btn');
     const installRow = document.getElementById('update-install-row');
     const latestLink = document.getElementById('latest-build-link');
+    const notice = document.getElementById('update-available-notice');
+    const noticeTitle = document.getElementById('update-notice-title');
+    const noticeText = document.getElementById('update-notice-text');
+    const noticeAction = document.getElementById('update-notice-action');
     if (!button || !statusText || !downloadRow || !downloadButton ||
         !installRow || !latestLink) return;
 
     button.classList.remove('loading');
     button.disabled = false;
+    if (notice) notice.hidden = true;
     switch (status) {
       case 'up_to_date':
         statusText.textContent = `Whister is up to date (version ${version}).`;
@@ -134,6 +139,14 @@ window.whisterSettings = {
         downloadButton.disabled = false;
         downloadButton.dataset.expectedHash = sha256;
         downloadButton.dataset.expectedSize = String(size);
+        if (notice && noticeTitle && noticeText && noticeAction) {
+          noticeTitle.textContent = `Whister ${version} is available`;
+          noticeText.textContent = 'Automatic updates are paused. Review and verify the release before downloading.';
+          notice.hidden = false;
+          noticeAction.onclick = () => {
+            document.getElementById('update-download-row')?.scrollIntoView({behavior: 'smooth', block: 'center'});
+          };
+        }
         break;
       case 'error':
       default:
