@@ -27,10 +27,12 @@
                         <p class="eyebrow profile-sidebar-label">Profile</p>
                         <button class="profile-sidebar-toggle" id="profile-sidebar-toggle" type="button" aria-expanded="true" aria-controls="profile-sidebar">Collapse</button>
                     </div>
-                    <a class="active" href="#profile"><span aria-hidden="true">◉</span><b>Profile details</b></a>
-                    <a href="#appearance"><span aria-hidden="true">✦</span><b>Appearance</b></a>
-                    <a href="#privacy"><span aria-hidden="true">◌</span><b>Privacy</b></a>
-                    <a href="#security"><span aria-hidden="true">◇</span><b>Security</b></a>
+                    <button class="profile-nav-button active" type="button" data-section="profile"><span aria-hidden="true">◉</span><b>Profile details</b></button>
+                    <button class="profile-nav-button" type="button" data-section="appearance"><span aria-hidden="true">✦</span><b>Appearance</b></button>
+                    <button class="profile-nav-button" type="button" data-section="privacy"><span aria-hidden="true">◌</span><b>Privacy</b></button>
+                    <button class="profile-nav-button" type="button" data-section="security"><span aria-hidden="true">◇</span><b>Security</b></button>
+                    <button class="profile-nav-button" type="button" data-section="notifications"><span aria-hidden="true">●</span><b>Notifications</b></button>
+                    <button class="profile-nav-button" type="button" data-section="sessions"><span aria-hidden="true">↗</span><b>Sessions</b></button>
                 </aside>
                 <div class="profile-content">
                     <div class="account-identity" id="profile">
@@ -51,6 +53,16 @@
                     </form>
                     <div class="profile-note" id="privacy"><strong>Privacy</strong><span>Your email is never shown in incident discussions.</span></div>
                     <div class="profile-note" id="security"><strong>Security</strong><span>Cloudflare Access protects profile changes and uploads.</span></div>
+                    <section class="account-settings-panel" id="notifications">
+                        <p class="eyebrow">Notifications</p>
+                        <label class="setting-row"><span><strong>Security incident updates</strong><small>Receive important status changes for active incidents.</small></span><input id="incident-notifications" type="checkbox" checked></label>
+                        <label class="setting-row"><span><strong>Release-gate changes</strong><small>Notify me when automatic delivery status changes.</small></span><input id="release-notifications" type="checkbox" checked></label>
+                    </section>
+                    <section class="account-settings-panel" id="sessions">
+                        <p class="eyebrow">Sessions</p>
+                        <div class="session-row"><span class="status-dot"></span><span><strong>Current browser session</strong><small>Protected by Cloudflare Access</small></span><b>ACTIVE</b></div>
+                        <a class="outline-button" href="https://security-api.whisterbrowser.com/cdn-cgi/access/logout">Sign out of this session</a>
+                    </section>
                 </div>
             </div>
             <a class="account-action" href="security-incidents.html">Submit or review security reports <span>→</span></a>
@@ -88,11 +100,20 @@ profileSidebarToggle?.addEventListener("click", () => {
     profileSidebar?.classList.toggle("is-collapsed", collapsed);
 });
 
-document.querySelectorAll(".profile-sidebar a").forEach((link) => {
-    link.addEventListener("click", () => {
-        document.querySelectorAll(".profile-sidebar a").forEach((item) => item.classList.remove("active"));
-        link.classList.add("active");
+document.querySelectorAll(".profile-nav-button").forEach((button) => {
+    button.addEventListener("click", () => {
+        document.querySelectorAll(".profile-nav-button").forEach((item) => item.classList.remove("active"));
+        button.classList.add("active");
+        document.getElementById(button.dataset.section)?.scrollIntoView({behavior: "smooth", block: "start"});
     });
+});
+
+["incident-notifications", "release-notifications"].forEach((id) => {
+    const setting = document.getElementById(id);
+    if (!setting) return;
+    const saved = window.localStorage.getItem(`whister.${id}`);
+    if (saved !== null) setting.checked = saved === "true";
+    setting.addEventListener("change", () => window.localStorage.setItem(`whister.${id}`, String(setting.checked)));
 });
 
 (async () => {
@@ -158,7 +179,9 @@ document.querySelectorAll(".profile-sidebar a").forEach((link) => {
         });
     } catch (error) {
         document.getElementById("account-username").textContent = "Authentication required";
-        showAccountError(error.message);
+        showAccountError(error instanceof TypeError
+            ? "The security service could not be reached. Sign in through Cloudflare Access and try again."
+            : error.message);
     }
 })();
 function renderAvatar(user) {
