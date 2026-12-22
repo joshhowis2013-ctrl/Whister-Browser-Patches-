@@ -35,6 +35,10 @@
                     <button class="profile-nav-button" type="button" data-section="sessions"><span aria-hidden="true">↗</span><b>Sessions</b></button>
                 </aside>
                 <div class="profile-content">
+                    <div class="account-panel-loader" id="account-panel-loader" role="status" aria-live="polite" hidden>
+                        <span class="panel-spinner" aria-hidden="true"></span>
+                        <span>Loading workspace</span>
+                    </div>
                     <div class="account-panel active" id="profile-panel" data-panel="profile">
                         <div class="account-identity" id="profile">
                         <p class="eyebrow">Signed-in identity</p>
@@ -45,7 +49,7 @@
                         <form id="profile-form" class="profile-form">
                         <p class="eyebrow">Public profile</p>
                         <label>Username<input name="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" required></label>
-                        <div class="avatar-upload" id="appearance">
+                        <div class="avatar-upload">
                             <div class="profile-preview"><span id="profile-avatar">W</span><div><strong>Profile picture</strong><small>JPG, PNG, WebP, or GIF up to 5 MB.</small></div></div>
                             <label class="upload-button">Choose image<input id="avatar-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
                         </div>
@@ -57,8 +61,21 @@
                         <p class="eyebrow">Privacy</p>
                         <p class="settings-description">Your email, browsing history, page contents, and URLs are not shared through this setting.</p>
                         <label class="setting-row"><span class="setting-copy"><strong>Share minimal diagnostics with Whister</strong><small>Optional and off by default. If enabled by a future compatible release, only app version, platform, and error categories may be shared.</small></span><input id="minimal-diagnostics" type="checkbox"><span class="setting-switch" aria-hidden="true"><span></span></span></label>
+                        <label class="setting-row"><span class="setting-copy"><strong>Personalized security tips</strong><small>Show helpful recommendations based on your account settings. No browsing activity is used.</small></span><input id="personalized-tips" type="checkbox" checked><span class="setting-switch" aria-hidden="true"><span></span></span></label>
                     </section>
-                    <div class="account-panel profile-note" id="security" data-panel="security"><strong>Security</strong><span>Cloudflare Access protects profile changes and uploads.</span></div>
+                    <section class="account-panel account-settings-panel" id="appearance-panel" data-panel="appearance">
+                        <p class="eyebrow">Appearance</p>
+                        <p class="settings-description">Make the security workspace feel comfortable on this device. These preferences stay local.</p>
+                        <label class="setting-row"><span class="setting-copy"><strong>Interface density</strong><small>Choose how much space appears between controls and cards.</small></span><select id="interface-density" class="setting-select"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
+                        <label class="setting-row"><span class="setting-copy"><strong>Reduce motion</strong><small>Use shorter transitions and fewer animated effects.</small></span><input id="reduce-motion" type="checkbox"><span class="setting-switch" aria-hidden="true"><span></span></span></label>
+                        <label class="setting-row"><span class="setting-copy"><strong>Remember this workspace</strong><small>Restore the last open section when you return to your account.</small></span><input id="remember-workspace" type="checkbox" checked><span class="setting-switch" aria-hidden="true"><span></span></span></label>
+                    </section>
+                    <section class="account-panel account-settings-panel" id="security" data-panel="security">
+                        <p class="eyebrow">Security</p>
+                        <p class="settings-description">Your account is protected by Cloudflare Access and changes are audited.</p>
+                        <label class="setting-row"><span class="setting-copy"><strong>Confirm sensitive changes</strong><small>Ask for a fresh Access session before profile or security changes.</small></span><input id="confirm-sensitive-changes" type="checkbox" checked><span class="setting-switch" aria-hidden="true"><span></span></span></label>
+                        <label class="setting-row"><span class="setting-copy"><strong>Show protection status</strong><small>Keep the protected-session indicator visible in the workspace.</small></span><input id="show-protection-status" type="checkbox" checked><span class="setting-switch" aria-hidden="true"><span></span></span></label>
+                    </section>
                     <section class="account-panel account-settings-panel" id="notifications" data-panel="notifications">
                         <p class="eyebrow">Notifications</p>
                         <label class="setting-row"><span class="setting-copy"><strong>Security incident updates</strong><small>Receive important status changes for active incidents.</small></span><input id="incident-notifications" type="checkbox" checked><span class="setting-switch" aria-hidden="true"><span></span></span></label>
@@ -113,22 +130,45 @@ document.querySelectorAll(".profile-nav-button").forEach((button) => {
         const section = button.dataset.section;
         const panel = document.querySelector(`[data-panel="${section}"]`) ||
             document.querySelector('[data-panel="profile"]');
-        document.querySelectorAll(".account-panel").forEach((item) => item.classList.toggle("active", item === panel));
-        if (section === "appearance") {
-            panel.querySelector("#appearance")?.scrollIntoView({behavior: "smooth", block: "center"});
-        } else {
+        const loader = document.getElementById("account-panel-loader");
+        loader.hidden = false;
+        profileLayout.setAttribute("aria-busy", "true");
+        window.setTimeout(() => {
+            document.querySelectorAll(".account-panel").forEach((item) => item.classList.toggle("active", item === panel));
+            loader.hidden = true;
+            profileLayout.removeAttribute("aria-busy");
             panel?.scrollIntoView({behavior: "smooth", block: "nearest"});
-        }
+            if (document.getElementById("remember-workspace")?.checked) {
+                window.localStorage.setItem("whister.last-account-section", section);
+            }
+        }, 260);
     });
 });
 
-["minimal-diagnostics", "incident-notifications", "release-notifications"].forEach((id) => {
+["minimal-diagnostics", "personalized-tips", "reduce-motion", "remember-workspace", "confirm-sensitive-changes", "show-protection-status", "incident-notifications", "release-notifications"].forEach((id) => {
     const setting = document.getElementById(id);
     if (!setting) return;
     const saved = window.localStorage.getItem(`whister.${id}`);
     if (saved !== null) setting.checked = saved === "true";
     setting.addEventListener("change", () => window.localStorage.setItem(`whister.${id}`, String(setting.checked)));
 });
+const reduceMotion = document.getElementById("reduce-motion");
+document.documentElement.dataset.reduceMotion = String(reduceMotion.checked);
+reduceMotion.addEventListener("change", () => {
+    document.documentElement.dataset.reduceMotion = String(reduceMotion.checked);
+});
+const density = document.getElementById("interface-density");
+const savedDensity = window.localStorage.getItem("whister.interface-density");
+if (savedDensity) density.value = savedDensity;
+density.addEventListener("change", () => {
+    window.localStorage.setItem("whister.interface-density", density.value);
+    document.documentElement.dataset.density = density.value;
+});
+document.documentElement.dataset.density = density.value;
+const lastSection = window.localStorage.getItem("whister.last-account-section");
+if (lastSection && lastSection !== "profile") {
+    document.querySelector(`.profile-nav-button[data-section="${lastSection}"]`)?.click();
+}
 
 (async () => {
     try {
