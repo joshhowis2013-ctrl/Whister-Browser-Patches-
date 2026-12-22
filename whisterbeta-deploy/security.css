@@ -304,6 +304,7 @@ h2 { font-size: 19px; }
 .profile-sidebar.is-collapsed .profile-nav-button b { display: none; }
 .account-settings-panel { display: grid; gap: 12px; margin: 0 34px 14px; padding: 18px; border: 1px solid var(--security-border); border-radius: 10px; background: rgba(255,255,255,.02); }
 .account-settings-panel .eyebrow { margin-bottom: 0; }
+.settings-description { margin: -4px 0 0; color: var(--security-muted); font-size: 11px; line-height: 1.6; }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 12px; border: 1px solid var(--security-border); border-radius: 8px; color: var(--security-text); cursor: pointer; }
 .setting-row strong, .setting-row small { display: block; }
 .setting-row strong { font-size: 12px; }

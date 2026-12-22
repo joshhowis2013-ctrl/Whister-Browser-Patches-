@@ -51,7 +51,11 @@
                         <label>Or use an image URL<input name="avatarUrl" type="url" placeholder="https://example.com/avatar.png"></label>
                         <button class="outline-button" type="submit">Save profile</button>
                     </form>
-                    <div class="profile-note" id="privacy"><strong>Privacy</strong><span>Your email is never shown in incident discussions.</span></div>
+                    <section class="account-settings-panel" id="privacy">
+                        <p class="eyebrow">Privacy</p>
+                        <p class="settings-description">Your email, browsing history, page contents, and URLs are not shared through this setting.</p>
+                        <label class="setting-row"><span><strong>Share minimal diagnostics with Whister</strong><small>Optional and off by default. If enabled by a future compatible release, only app version, platform, and error categories may be shared.</small></span><input id="minimal-diagnostics" type="checkbox"></label>
+                    </section>
                     <div class="profile-note" id="security"><strong>Security</strong><span>Cloudflare Access protects profile changes and uploads.</span></div>
                     <section class="account-settings-panel" id="notifications">
                         <p class="eyebrow">Notifications</p>
@@ -108,7 +112,7 @@ document.querySelectorAll(".profile-nav-button").forEach((button) => {
     });
 });
 
-["incident-notifications", "release-notifications"].forEach((id) => {
+["minimal-diagnostics", "incident-notifications", "release-notifications"].forEach((id) => {
     const setting = document.getElementById(id);
     if (!setting) return;
     const saved = window.localStorage.getItem(`whister.${id}`);
