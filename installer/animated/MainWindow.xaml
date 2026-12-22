@@ -36,9 +36,9 @@
               CornerRadius="20,20,0,0">
         <Grid Margin="24,0">
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <Border Width="28" Height="28" CornerRadius="9" Background="#2563EB">
-              <TextBlock Text="W" FontSize="16" FontWeight="Bold" Foreground="White"
-                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Border Width="28" Height="28" CornerRadius="9" Background="#0B1730">
+              <Image Source="/WhisterAnimatedSetup;component/whister.ico"
+                     Stretch="Uniform" Margin="4" />
             </Border>
             <TextBlock Text="  WHISTER  /  SETUP" Foreground="#C8C4D5" FontSize="11"
                        FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -57,12 +57,12 @@
             <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
           <StackPanel VerticalAlignment="Center" MaxWidth="580">
-            <Border x:Name="WelcomeBadge" Width="66" Height="66" CornerRadius="22" Background="#192D49"
+            <Border x:Name="WelcomeBadge" Width="66" Height="66" CornerRadius="22" Background="#0B1730"
                     RenderTransformOrigin="0.5,0.5"
                     HorizontalAlignment="Left" Margin="0,0,0,26">
               <Border.RenderTransform><ScaleTransform x:Name="WelcomeBadgeScale" /></Border.RenderTransform>
-              <TextBlock Text="W" FontSize="36" FontWeight="Bold" Foreground="#93C5FD"
-                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <Image Source="/WhisterAnimatedSetup;component/whister.ico"
+                     Stretch="Uniform" Margin="10" />
             </Border>
             <TextBlock Text="A calmer way to browse." Style="{StaticResource BodyText}"
                        FontSize="38" FontWeight="SemiBold" />
@@ -97,6 +97,19 @@
                        FontWeight="SemiBold" Margin="0,9,0,7" />
             <TextBlock Text="Choose where Whister lives on this PC. You can keep using your browser while setup runs."
                        Style="{StaticResource SmallText}" Margin="0,0,0,24" />
+            <Border Background="#3A2024" BorderBrush="#F87171" BorderThickness="2"
+                    CornerRadius="12" Padding="15" Margin="0,0,0,22">
+              <StackPanel>
+                <TextBlock Text="IMPORTANT: UNSIGNED VALIDATION BUILD"
+                           Foreground="#FECACA" FontSize="11" FontWeight="Bold" />
+                <TextBlock Text="This installer is not Authenticode-signed. It is for controlled testing only, not production use. Production signing and final release validation are still pending."
+                           Foreground="#FFF1F2" FontSize="13" TextWrapping="Wrap" Margin="0,7,0,0" />
+                <CheckBox x:Name="UnsignedBuildAcknowledgementBox"
+                          Content="I understand this is an unsigned testing build"
+                          Foreground="#FFE4E6" FontSize="13" Margin="0,12,0,0"
+                          Cursor="Hand" />
+              </StackPanel>
+            </Border>
             <TextBlock Text="INSTALL LOCATION" Foreground="#93C5FD" FontSize="11" FontWeight="Bold"
                        Margin="0,0,0,9" />
             <DockPanel>
@@ -121,6 +134,16 @@
             <CheckBox x:Name="DetailedProgressBox" IsChecked="True" Margin="0,13,0,0"
                       Foreground="#E5EEFF" FontSize="14"
                       Content="Show detailed installation progress" Cursor="Hand" />
+            <CheckBox x:Name="MinimalDiagnosticsBox" Margin="0,13,0,0"
+                      Foreground="#E5EEFF" FontSize="14"
+                      Content="Share minimal install error diagnostics (optional, off by default)"
+                      Cursor="Hand" />
+            <StackPanel Orientation="Horizontal" Margin="0,13,0,0">
+              <CheckBox x:Name="AcceptTermsBox" Foreground="#E5EEFF" FontSize="14"
+                        Content="I agree to the Whister terms and license notices" Cursor="Hand" />
+              <Button Content="Read terms &amp; licenses" Style="{StaticResource QuietButton}"
+                      Padding="10,4" Margin="12,0,0,0" Click="TermsButton_Click" />
+            </StackPanel>
             <Border Background="#201E2C" CornerRadius="12" Padding="15" Margin="0,23,0,0">
               <StackPanel Orientation="Horizontal">
                 <TextBlock Text="✦" Foreground="#93C5FD" FontSize="18" Margin="0,0,12,0" />
@@ -139,15 +162,63 @@
           </DockPanel>
         </Grid>
 
+        <Grid x:Name="TermsPage" Opacity="0" Visibility="Collapsed">
+          <Grid.RenderTransform><TranslateTransform Y="12" /></Grid.RenderTransform>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+          <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="0,0,12,0">
+            <StackPanel MaxWidth="650">
+              <TextBlock Text="TERMS &amp; LICENSES" Foreground="#93C5FD" FontSize="11" FontWeight="Bold" />
+              <TextBlock Text="Know what you are installing." Style="{StaticResource BodyText}"
+                         FontSize="34" FontWeight="SemiBold" Margin="0,9,0,7" />
+              <TextBlock Text="Whister is an experimental Chromium-based browser overlay. Read these notices before continuing."
+                         Style="{StaticResource SmallText}" Margin="0,0,0,24" />
+              <TextBlock Text="WHISTER TERMS" Foreground="#C0DBFF" FontSize="12" FontWeight="Bold" />
+              <TextBlock Text="This build may be unsigned, experimental, or incomplete. Use it for personal testing and do not rely on it for critical work. You are responsible for reviewing the release channel and security notices before installing."
+                         Style="{StaticResource SmallText}" Margin="0,8,0,18" />
+              <TextBlock Text="PRIVACY AND OPTIONAL DIAGNOSTICS" Foreground="#C0DBFF" FontSize="12" FontWeight="Bold" />
+              <TextBlock Text="Diagnostics are off by default. If explicitly enabled, Whister may send only an application version, platform, and coarse error category. It does not send account identity, browsing history, URLs, page contents, or diagnostic log text."
+                         Style="{StaticResource SmallText}" Margin="0,8,0,18" />
+              <TextBlock Text="GNU AND OPEN-SOURCE LICENSES" Foreground="#C0DBFF" FontSize="12" FontWeight="Bold" />
+              <TextBlock Text="uBlock Origin is licensed under the GNU General Public License, version 3 or later (GPL-3.0-or-later). Chromium and other dependencies use their own BSD, MIT, Apache, LGPL, GPL, and other applicable licenses. The complete notice file is included with this installer."
+                         Style="{StaticResource SmallText}" Margin="0,8,0,18" />
+              <TextBlock Text="NO WARRANTY" Foreground="#C0DBFF" FontSize="12" FontWeight="Bold" />
+              <TextBlock Text="THIS TESTING BUILD IS PROVIDED AS IS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, TO THE MAXIMUM EXTENT PERMITTED BY LAW."
+                         Foreground="#FECACA" FontSize="13" FontWeight="Bold" TextWrapping="Wrap" Margin="0,8,0,18" />
+              <TextBlock Text="The full TERMS_AND_LICENSES.txt notice is included in the installer project. GNU GPL: https://www.gnu.org/licenses/gpl-3.0.html"
+                         Style="{StaticResource SmallText}" />
+            </StackPanel>
+          </ScrollViewer>
+          <DockPanel Grid.Row="1" LastChildFill="False" VerticalAlignment="Bottom" Margin="0,18,0,0">
+            <Button Content="← Back to setup" Style="{StaticResource QuietButton}" Click="TermsBackButton_Click" />
+          </DockPanel>
+        </Grid>
+
         <Grid x:Name="InstallingPage" Opacity="0" Visibility="Collapsed">
           <Grid.RenderTransform><TranslateTransform Y="12" /></Grid.RenderTransform>
           <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="480">
-            <Grid Width="76" Height="76" Margin="0,0,0,28">
+            <Grid x:Name="InstallAnimation" Width="76" Height="76" Margin="0,0,0,28">
+              <Grid.RenderTransform>
+                <ScaleTransform x:Name="InstallAnimationScale" />
+              </Grid.RenderTransform>
               <Ellipse Stroke="#343140" StrokeThickness="5" />
-              <Ellipse Stroke="#60A5FA" StrokeThickness="5" StrokeDashArray="1.2 2.4"
-                       RenderTransformOrigin="0.5,0.5">
+              <Ellipse x:Name="InstallSpinnerRing" Stroke="#60A5FA" StrokeThickness="5"
+                       StrokeDashArray="1.2 2.4" RenderTransformOrigin="0.5,0.5">
                 <Ellipse.RenderTransform><RotateTransform x:Name="SpinnerRotation" /></Ellipse.RenderTransform>
               </Ellipse>
+              <Ellipse x:Name="InstallSpinnerAccent" Width="58" Height="58"
+                       Stroke="#A7D4FF" StrokeThickness="2" StrokeDashArray="0.5 3.5"
+                       RenderTransformOrigin="0.5,0.5" Opacity="0.72">
+                <Ellipse.RenderTransform><RotateTransform x:Name="SpinnerAccentRotation" /></Ellipse.RenderTransform>
+              </Ellipse>
+              <TextBlock x:Name="InstallCompleteMark" Text="✓" FontSize="40"
+                         FontWeight="SemiBold" Foreground="#8BE0B5"
+                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                         Opacity="0" RenderTransformOrigin="0.5,0.5">
+                <TextBlock.RenderTransform><ScaleTransform x:Name="InstallCompleteScale" /></TextBlock.RenderTransform>
+              </TextBlock>
             </Grid>
             <TextBlock Text="Getting things ready." Style="{StaticResource BodyText}" FontSize="30"
                        FontWeight="SemiBold" HorizontalAlignment="Center" />
@@ -220,7 +291,18 @@
                        FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,9,0,0" />
             <TextBlock x:Name="ErrorDetails" Style="{StaticResource SmallText}" TextAlignment="Center"
                        Margin="0,13,0,0" />
-            <Button Content="Back to setup" Click="BackFromErrorButton_Click" Margin="0,26,0,0" />
+            <TextBox x:Name="ErrorLogTextBox" Height="112" Margin="0,18,0,0"
+                     IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono"
+                     FontSize="10" Foreground="#C0DBFF" Background="#101722"
+                     BorderBrush="#2B3C52" />
+            <TextBlock x:Name="ErrorLogPathText" Style="{StaticResource SmallText}"
+                       FontSize="11" TextAlignment="Center" Margin="0,8,0,0" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">
+              <Button Content="Copy diagnostic log" Click="CopyDiagnosticLogButton_Click" Margin="0,0,10,0" />
+              <Button Content="Open log folder" Click="OpenLogFolderButton_Click" Margin="0,0,10,0" />
+              <Button Content="Back to setup" Click="BackFromErrorButton_Click" />
+            </StackPanel>
           </StackPanel>
         </Grid>
       </Grid>

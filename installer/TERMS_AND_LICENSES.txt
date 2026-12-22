@@ -1,0 +1,54 @@
+WHISTER BROWSER TERMS AND THIRD-PARTY LICENSES
+
+Last updated: December 22, 2026
+
+WHISTER TERMS
+
+Whister Browser is provided for personal use and testing. This build may be
+unsigned, experimental, or incomplete. Do not rely on it for critical work.
+You are responsible for reviewing the release channel, installer source, and
+security notices before installing or using it.
+
+The installer may create files under your selected per-user installation
+directory and may create a desktop shortcut when selected. Browser data and
+bookmarks remain on this computer unless a separate feature explicitly says
+otherwise.
+
+Optional diagnostics are off by default. When explicitly enabled, Whister may
+send only an application version, platform, and a coarse error category such
+as install, update, crash, network, or verification. It does not send account
+identity, browsing history, URLs, page contents, or diagnostic log text.
+
+WHISTER SOFTWARE
+
+Whister Browser is a Chromium-based overlay maintained by the Whister project.
+Branding, patches, installer code, and original project files are provided
+under the terms published with this project. Chromium and other dependencies
+remain under their own licenses.
+
+GNU AND OPEN-SOURCE LICENSES
+
+This distribution includes uBlock Origin. uBlock Origin is free software
+licensed under the GNU General Public License, version 3 or later (GPL-3.0-or-
+later). The GNU GPL grants recipients the freedom to use, study, share, and
+modify the covered software, subject to the license terms.
+
+The complete GNU GPL text is available at:
+https://www.gnu.org/licenses/gpl-3.0.html
+
+Chromium includes components under the BSD 3-Clause License, MIT License,
+Apache License 2.0, LGPL, GPL, and other open-source licenses. The applicable
+license and notice files are distributed with the Chromium source and its
+third-party components.
+
+Nothing in these terms replaces or limits the license terms of included
+third-party software. Where a third-party license grants rights or requires
+notices, that license controls for the applicable component.
+
+NO WARRANTY
+
+TO THE MAXIMUM EXTENT PERMITTED BY LAW, THIS TESTING BUILD IS PROVIDED
+"AS IS", WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, EXPRESS OR IMPLIED.
+SEE THE APPLICABLE THIRD-PARTY LICENSES FOR THEIR TERMS.
+
+A complete copy of the GNU GPL v3 text is included as GPL-3.0.txt in this distribution.
