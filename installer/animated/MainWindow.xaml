@@ -91,7 +91,8 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
-          <StackPanel VerticalAlignment="Center" MaxWidth="640">
+          <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="0,0,12,16">
+          <StackPanel MaxWidth="640">
             <TextBlock Text="YOUR SETUP" Foreground="#93C5FD" FontSize="11" FontWeight="Bold" />
             <TextBlock Text="Make it yours." Style="{StaticResource BodyText}" FontSize="34"
                        FontWeight="SemiBold" Margin="0,9,0,7" />
@@ -139,7 +140,7 @@
                       Content="Share minimal install error diagnostics (optional, off by default)"
                       Cursor="Hand" />
             <StackPanel Orientation="Horizontal" Margin="0,13,0,0">
-              <CheckBox x:Name="AcceptTermsBox" Foreground="#E5EEFF" FontSize="14"
+              <CheckBox x:Name="AcceptTermsBox" IsEnabled="False" Foreground="#E5EEFF" FontSize="14"
                         Content="I agree to the Whister terms and license notices" Cursor="Hand" />
               <Button Content="Read terms &amp; licenses" Style="{StaticResource QuietButton}"
                       Padding="10,4" Margin="12,0,0,0" Click="TermsButton_Click" />
@@ -154,6 +155,7 @@
             <TextBlock x:Name="ValidationMessage" Foreground="#FF9B9B" FontSize="12"
                        Visibility="Collapsed" Margin="0,10,0,0" />
           </StackPanel>
+          </ScrollViewer>
           <DockPanel Grid.Row="1" LastChildFill="False" VerticalAlignment="Bottom">
             <Button Content="← Back" Style="{StaticResource QuietButton}" Click="BackButton_Click" />
             <Button x:Name="InstallButton" Content="Install Whister  →"
@@ -168,7 +170,8 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
-          <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="0,0,12,0">
+          <ScrollViewer x:Name="TermsScrollViewer" Grid.Row="0" VerticalScrollBarVisibility="Auto"
+                        Padding="0,0,12,0" ScrollChanged="TermsScrollViewer_ScrollChanged">
             <StackPanel MaxWidth="650">
               <TextBlock Text="TERMS &amp; LICENSES" Foreground="#93C5FD" FontSize="11" FontWeight="Bold" />
               <TextBlock Text="Know what you are installing." Style="{StaticResource BodyText}"
@@ -188,6 +191,10 @@
               <TextBlock Text="THIS TESTING BUILD IS PROVIDED AS IS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, TO THE MAXIMUM EXTENT PERMITTED BY LAW."
                          Foreground="#FECACA" FontSize="13" FontWeight="Bold" TextWrapping="Wrap" Margin="0,8,0,18" />
               <TextBlock Text="The full TERMS_AND_LICENSES.txt notice is included in the installer project. GNU GPL: https://www.gnu.org/licenses/gpl-3.0.html"
+                         Style="{StaticResource SmallText}" />
+              <TextBlock x:Name="TermsEndMarker" Text="END OF TERMS AND LICENSES"
+                         Foreground="#93C5FD" FontSize="11" FontWeight="Bold" Margin="0,28,0,8" />
+              <TextBlock Text="Scroll to this marker to enable acceptance on the setup screen."
                          Style="{StaticResource SmallText}" />
             </StackPanel>
           </ScrollViewer>

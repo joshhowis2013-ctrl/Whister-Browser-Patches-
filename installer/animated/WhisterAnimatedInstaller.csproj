@@ -17,7 +17,6 @@
   <ItemGroup>
     <Resource Include="..\whister.ico" Link="whister.ico" />
     <Resource Include="..\TERMS_AND_LICENSES.txt" Link="TERMS_AND_LICENSES.txt" />
-    <Resource Include="..\GPL-3.0.txt" Link="GPL-3.0.txt" />
     <AssemblyMetadata Include="WhisterPayloadFileCount" Value="$(WhisterPayloadFileCount)" />
     <AssemblyMetadata Include="WhisterPayloadSizeBytes" Value="$(WhisterPayloadSizeBytes)" />
     <AssemblyMetadata Include="WhisterBackendSizeBytes" Value="$(WhisterBackendSizeBytes)" />

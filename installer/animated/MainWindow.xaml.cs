@@ -340,6 +340,18 @@ public partial class MainWindow : Window
         await TransitionToAsync(OptionsPage);
     }
 
+    private void TermsScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (TermsScrollViewer.VerticalOffset + TermsScrollViewer.ViewportHeight <
+            TermsScrollViewer.ExtentHeight - 4)
+        {
+            return;
+        }
+
+        AcceptTermsBox.IsEnabled = true;
+        AcceptTermsBox.ToolTip = "You have reached the end of the terms and license notices.";
+    }
+
     private async void BackButton_Click(object sender, RoutedEventArgs e)
     {
         await TransitionToAsync(WelcomePage);
