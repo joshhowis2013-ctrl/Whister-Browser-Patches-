@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Whister is a private, Chromium-based browser with its own new tab, settings and setup. Choose your search engine, keep your data yours.">
+    <meta name="theme-color" content="#071426">
+    <title>Download Whister </title>
+    <link rel="icon" type="image/png" href="whister-logo.png">
+    <link rel="stylesheet" href="whister.css?v=3">
+    <link rel="stylesheet" href="ie.css?v=3">
+    <script src="whister.js?v=2"></script>
+</head>
+<body>
+
+    <div class="ie-browser-alert" role="alert">
+        Internet Explorer is no longer supported, so this page is shown in a simplified form. For the full experience, open it in a modern browser such as Microsoft Edge.
+        <a href="beta-4-download.html">Download Whister Beta 4</a>
+    </div>
+
+    <!-- Intro splash: once per tab session. Click or press a key to skip. -->
+    <div id="intro" aria-hidden="true">
+        <div class="intro-logo"><img src="whister-logo.png" alt=""></div>
+        <div class="intro-title" id="intro-title">Whister Mac os build Coming</div>
+        <div class="intro-sub">15 &middot; 12 &middot; 26</div>
+        <div class="intro-bar"></div>
+        <div class="intro-skip">Click anywhere to skip</div>
+    </div>
+
+    <header class="navbar">
+        <div class="nav-left">
+            <div class="logo">
+                <a href="index.html" aria-label="Whister home"><img src="whister-logo.png" width="30" height="30" alt="">Whister</a>
+            </div>
+            <nav class="nav-links" aria-label="Main navigation">
+                <a href="#features">Features</a>
+                <a href="#newtab">New tab</a>
+                <a href="#bangs-dashboard">Bangs</a>
+                <a href="#faq">FAQ</a>
+                <a href="blog/index.html">Blog</a>
+                <a href="#newsletter">Newsletter</a>
+                <a href="whister_friendly_privacy_companion%20(1).html">Privacy Suite</a>
+                <a href="whister-macos/index.html">Mac os build</a>
+                <a href="security.html">Security dashboard</a>
+            </nav>
+        </div>
+        <div class="nav-actions">
+            <details class="nav-account">
+                <summary>Account</summary>
+                <div class="nav-account-menu">
+                    <a href="security-signin.html">Sign in</a>
+                    <a href="account.html">Your account</a>
+                    <a href="security-incidents.html">Submit a report</a>
+                </div>
+            </details>
+            <a class="nav-cta" href="#all-platforms">Download</a>
+        </div>
+    </header>
+
+    <main>
+        <aside class="browser-status-notice" role="note" aria-labelledby="browser-status-title">
+            <div class="browser-status-copy">
+                <span class="browser-status-label"><span class="browser-status-dot" aria-hidden="true"></span>IMPORTANT UPDATE FOR WHISTER USERS</span>
+                <h2 id="browser-status-title">EFFECTIVE IMMEDIATELY: Whister Blocker is being retired</h2>
+                <p> UBLOCK ORIGIN IS COMING TO WHISTER ALL WHISTER USERS PLEASE UNINSTALL UBLOCK LITE BEOFRE INSTALLING THE NEW VERSION </p>
+            </div>
+            <a class="browser-status-link" href="blog/beta-3-update.html">Read update <span aria-hidden="true">&rarr;</span></a>
+        </aside>
+        <aside class="browser-status-notice" role="note" aria-labelledby="browser-status-title">
+            <div class="browser-status-copy">
+                <span class="browser-status-label"><span class="browser-status-dot" aria-hidden="true"></span>Version update</span>
+                <h2 id="browser-status-title">Beta 3 is here!</h2>
+                <p>We&rsquo;re building the next release now. Beta 3 is now available; follow the blog for progress and release news.</p>
+            </div>
+            <a class="browser-status-link" href="blog/beta-3-update.html">Read update <span aria-hidden="true">&rarr;</span></a>
+        </aside>
+        <aside class="browser-status-notice security-high-notice" role="note" aria-labelledby="installer-update-title">
+            <div class="browser-status-copy">
+                <span class="browser-status-label"><span class="browser-status-dot" aria-hidden="true"></span>Security notice · CRITICAL</span>
+                <h2 id="installer-update-title">Whister update integrity is being hardened</h2>
+                <p>We identified a gap in the built-in update flow and are validating manifest-signature and installer Authenticode verification before release.</p>
+            </div>
+            <a class="browser-status-link" href="blog/security-incident-update-manifest-2026-12-20.html">Read the incident report <span aria-hidden="true">&rarr;</span></a>
+        </aside>
+        
+
+        <!-- HERO -->
+        <section class="download-container">
+            <div class="download-content" id="hero-content-panel">
+                <span class="pill-badge">Private &middot; Chromium-based &middot; Yours</span>
+                <h1>A browser that feels <em>like yours.</em></h1>
+                <p>Whister is a privacy-focused browser with its own new tab, its own settings and a search engine you choose. No sign-in, no fuss.</p>
+                <div class="actions">
+                    <a href="beta-4-download.html" class="btn-download">Download Whister Beta 4</a>
+                    <span class="os-detect" id="os-text">Detecting your operating system...</span>
+                </div>
+            </div>
+
+            <div class="download-preview" aria-hidden="true">
+                <div class="browser-mockup">
+                    <div class="mockup-header">
+                        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+                        <div class="mockup-url">whister://<span id="typing-text"></span><span class="typing-cursor">|</span></div>
+                    </div>
+                    <div class="mockup-body">
+                        <h2 id="mockup-display-phrase"></h2>
+                    </div>
+                </div>
+            </div>
+            <iframe name="download-bridge" title="Download helper" style="display:none;width:0;height:0;border:0;"></iframe>
+        </section>
+        <!-- PLATFORMS -->
+        <section class="section-container reveal-hidden" id="all-platforms">
+            <div class="section-header">
+                <span class="pill-badge">Downloads</span>
+                <h2>Choose your platform</h2>
+                <p>Whister is Windows and macos only for now. Linux is on the roadmap. </p>
+            </div>
+            <div class="platform-grid">
+                <div class="platform-card" id="card-windows">
+                    <h3>Windows</h3>
+                    <p>Windows 10 / 11 (64-bit)</p>
+                    <a href="beta-4-download.html" class="btn-secondary">Download Beta 4</a>
+                </div>
+                <div class="platform-card" id="card-macos">
+                    <h3>macOS</h3>
+                    <p>Apple Silicon / Intel</p>
+                    <a href="https://beta-updates.whisterbrowser.com/Whister-arm64.pkg" class="btn-secondary" data-download="https://beta-updates.whisterbrowser.com/Whister-arm64.pkg">Download Developer build macos </a>
+                </div>
+                <div class="platform-card is-deactivated" id="card-linux">
+                    <h3>Linux</h3>
+                    <p>Debian / Ubuntu / Fedora</p>
+                    <span class="soon">Coming later</span>
+                </div>
+            </div>
+
+            <h3 class="sub-title">Stable release</h3>
+            <div class="beta-grid">
+                <div class="beta-card">
+                    <h4>Windows 10/11</h4>
+                    <p>The last stable release for Windows 10 and 11.</p>
+                    <a href="https://github.com/joshhowis2013-ctrl/Whister/releases/download/NEW/WhisterGUIInstaller.exe" class="btn-secondary" data-download="https://github.com/joshhowis2013-ctrl/Whister/releases/download/NEW/WhisterGUIInstaller.exe">Download .EXE</a>
+                </div>
+            </div>
+        </section>
+
+        <!-- FEATURES -->
+        <section class="section-container reveal-hidden" id="features">
+            <div class="section-header">
+                <span class="pill-badge">What you get</span>
+                <h2>Built for people, not trackers</h2>
+                <p>Whister starts from Chromium and takes out what you didn&rsquo;t ask for.</p>
+            </div>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+                    <h3>Privacy first</h3>
+                    <p>Whister keeps browser choices in your hands. uBlock Origin Lite is optional and may need to be added from the Chrome Web Store in this beta.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
+                    <h3>Your search engine</h3>
+                    <p>Choose your search provider in Whister. Search-engine switching is still being stabilized in this early beta.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18"/></svg></div>
+                    <h3>A new tab with personality</h3>
+                    <p>A calm start page with a greeting, the time, search, and controls for choosing its look and layout.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div>
+                    <h3>Settings that make sense</h3>
+                    <p>Whister&rsquo;s own settings: theme, text size, startup, privacy and autofill, each on its own page.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
+                    <h3>First-run setup is evolving</h3>
+                    <p>This release may still show Chromium&rsquo;s standard welcome screen while Whister&rsquo;s own first-run flow is being finished.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></div>
+                    <h3>Chromium underneath</h3>
+                    <p>Built on a current Chromium engine, so sites work the way you expect and extensions stay available.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- NEW TAB MOCK -->
+        <section class="section-container reveal-hidden" id="newtab">
+            <div class="section-header">
+                <span class="pill-badge">The new tab</span>
+                <h2>Start every tab calmly</h2>
+                <p>A greeting, the time, and your search, with a few choices to make the page yours.</p>
+            </div>
+            <div class="nt-mock" aria-hidden="true">
+                <div class="nt-bar"><span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span><span class="nt-tab">New tab</span></div>
+                <div class="nt-body">
+                    <h3 class="nt-greeting">Good evening</h3>
+                    <div class="nt-time">7:18 PM</div>
+                    <div class="nt-search">Search the web <b>Your engine</b></div>
+                    <div class="nt-weather"><strong>W</strong><span>Choose a background<br>Set your accent</span></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- BANGS -->
+        <section class="section-container reveal-hidden" id="bangs-dashboard">
+            <div class="section-header">
+                <span class="pill-badge">Try it</span>
+                <h2>Jump straight to a site with Bangs</h2>
+                <p>Start a search with a shortcut like <code>!yt</code> or <code>!gh</code> to go right to the source. Try it below.</p>
+            </div>
+            <div class="search-box-wrapper">
+                <div class="search-bar-mock">
+                    <span class="search-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+                    <input type="text" id="browser-search-input" placeholder="Try: !yt lofi beats, !w chromium, !gh whister" autocomplete="off" aria-label="Try a bang search">
+                    <button id="browser-search-btn" type="button">Search</button>
+                </div>
+                <div class="bangs-legend">
+                    <button class="legend-pill" type="button" data-bang="!yt" style="font:inherit;"><strong>!yt</strong> YouTube</button>
+                    <button class="legend-pill" type="button" data-bang="!w" style="font:inherit;"><strong>!w</strong> Wikipedia</button>
+                    <button class="legend-pill" type="button" data-bang="!g" style="font:inherit;"><strong>!g</strong> Google</button>
+                    <button class="legend-pill" type="button" data-bang="!gh" style="font:inherit;"><strong>!gh</strong> GitHub</button>
+                    <button class="legend-pill" type="button" data-bang="!r" style="font:inherit;"><strong>!r</strong> Reddit</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- COMPARISON -->
+        <section class="section-container reveal-hidden" id="compare">
+            <div class="section-header">
+                <span class="pill-badge">Side by side</span>
+                <h2>See the difference</h2>
+                <p>Drag the handle to compare Edge with Whister.</p>
+            </div>
+            <div class="img-slider-wrapper" id="sliderWrapper">
+                <img src="whister%20compared%20to%20edge.png" alt="Whister browser window" id="baseImage">
+                <div class="image-overlay" id="imageOverlay">
+                    <img src="edge.png" alt="Microsoft Edge browser window" id="overlayImage">
+                </div>
+                <div class="slider-handle" id="sliderHandle">
+                    <div class="slider-line"></div>
+                    <div class="slider-button" aria-hidden="true">&harr;</div>
+                </div>
+            </div>
+            <p class="compare-caption">Left: Edge. Right: Whister.</p>
+        </section>
+
+            
+
+        <!-- STATS -->
+        <section class="section-container reveal-hidden" id="stats">
+            <div class="stats-grid">
+                <div class="stat-item"><div class="stat-number" data-target="160">0</div><div class="stat-label">Chromium version</div></div>
+                <div class="stat-item"><div class="stat-number" data-target="0">0</div><div class="stat-label">Accounts to create</div></div>
+                <div class="stat-item"><div class="stat-number" data-target="4">0</div><div class="stat-label">Steps to set up</div></div>
+            </div>
+        </section>
+
+        <style>.testimonial-card {
+    background: radial-gradient(circle at top left, rgba(59, 82, 223, 0.08), transparent);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 16px;
+    padding: 50px;
+    max-width: 900px;
+    margin: 0 auto;
+    text-align: center;
+}
+
+.testimonial-text {
+    font-size: 1.4rem;
+    line-height: 1.6;
+    color: #e2e8f0;
+    font-style: italic;
+    margin-bottom: 30px;
+}
+
+.testimonial-user {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    text-align: left;
+}
+
+.user-avatar {
+    width: 44px;
+    height: 44px;
+    background-color: var(--accent-blue);
+    color: #ffffff;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.9rem;
+}
+
+.testimonial-user h4 {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.testimonial-user span {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}</style>
+         <section class="section-container">
+        <div class="testimonial-card">
+            <p class="testimonial-text">"My friend Showed me this the other day. Its A good browser. And ublock Origin in Chromium These days. WOW!"</p>
+            <div class="testimonial-user">
+                <div class="user-avatar">USR</div>
+                <div>
+                    <h4>A Whister user</h4>
+                    <span>User of Whister</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+        <!-- FAQ -->
+        <section class="section-container reveal-hidden" id="faq">
+            <div class="section-header">
+                <span class="pill-badge">Questions</span>
+                <h2>Frequently asked questions</h2>
+            </div>
+            <div class="faq-wrapper">
+                <details class="faq-item" open>
+                    <summary><span>Is Whister free?</span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg></summary>
+                    <div class="faq-content"><p>Yes. Whister is free to download and use, and the source is on GitHub. There is no account and no advertising.</p></div>
+                </details>
+                <details class="faq-item">
+                    <summary><span>Can I import my data from Chrome or Brave?</span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg></summary>
+                    <div class="faq-content"><p>Because Whister is built on Chromium, you can import bookmarks, history and passwords from other browsers using the browser&rsquo;s standard import tool.</p></div>
+                </details>
+                <details class="faq-item">
+                    <summary><span>How do Bangs work?</span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg></summary>
+                    <div class="faq-content"><p>Start a search with a shortcut such as <code>!yt</code> or <code>!gh</code> and the search goes straight to that site instead of a general search page. The demo on this page shows the idea.</p></div>
+                </details>
+                <details class="faq-item">
+                    <summary><span>Which systems are supported?</span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg></summary>
+                    <div class="faq-content"><p>Windows 10 and 11 (64-bit) for now. macOS and Linux builds are planned for later. <h2>Development Update:macOS Build is in Progress</h2></p></div>
+                </details>
+                <details class="faq-item">
+                    <summary><span>Does Whister update itself?</span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg></summary>
+                    <div class="faq-content"><p>Yes! Whister updates its self when you check for updates on settings > About Whister > Whister settings > About > Check for updates. </p></div>
+                </details>
+                <details class="faq-item" open>
+                    <summary><span>Can Whister play DRM-protected content?</span><svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg></summary>
+                    <div class="faq-content"><p>Unfortunately, no. Whister does not support DRM-protected content at this time. This is not our call, But getting a license is too expensive.</p></div>
+                </details>
+            </div>
+        </section>
+
+        <!-- ATMOS -->
+        <section class="section-container atmos-promo reveal-hidden" aria-labelledby="atmos-promo-title">
+            <div class="atmos-promo-copy">
+                <span class="atmos-promo-eyebrow">Another project from our team</span>
+                <h2 id="atmos-promo-title">Meet Atmos Web</h2>
+                <p>Check current conditions, forecasts and detailed weather insights in a clean, interactive dashboard.</p>
+                <a class="atmos-promo-link" href="https://joshhowis2013-ctrl.github.io/atmos-web/" target="_blank" rel="noopener noreferrer">Explore Atmos Web <span aria-hidden="true">&nearr;</span></a>
+            </div>
+            <div class="atmos-preview">
+                <img src="atmos-preview.png" alt="Atmos Web weather dashboard showing current conditions in London" loading="lazy">
+            </div>
+        </section>
+
+        <!-- NEWSLETTER -->
+        <section class="section-container reveal-hidden" id="newsletter">
+            <div class="home-newsletter-layout">
+                <div class="home-newsletter-copy">
+                    <span class="pill-badge">Whister updates</span>
+                    <h2>Whister, in your inbox.</h2>
+                    <p>Get occasional product news, release announcements and privacy tips. Unsubscribe whenever you like.</p>
+                </div>
+
+                <div id="mlb2-46388045" class="ml-form-embedContainer ml-subscribe-form ml-subscribe-form-46388045">
+                    <div class="ml-form-align-center">
+                        <div class="ml-form-embedWrapper embedForm">
+                            <div class="ml-form-embedBody ml-form-embedBodyDefault row-form">
+                                <form class="ml-block-form" action="https://assets.mailerlite.com/jsonp/2662758/forms/199683029547878222/subscribe" data-code="" method="post" target="_blank">
+                                    <div class="ml-form-formContent">
+                                        <div class="ml-form-fieldRow ml-last-item">
+                                            <div class="ml-field-group ml-field-email ml-validate-email ml-validate-required">
+                                                <label class="home-newsletter-sr-only" for="home-newsletter-email">Email address</label>
+                                                <input id="home-newsletter-email" aria-label="Email address" aria-required="true" type="email" class="form-control" name="fields[email]" placeholder="you@example.com" autocomplete="email" required>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="ml-form-checkboxRow ml-validate-required">
+                                        <label class="checkbox home-newsletter-consent">
+                                            <input type="checkbox" required>
+                                            <span class="label-description"><span>I agree to receive email updates from Whister.</span></span>
+                                        </label>
+                                    </div>
+
+                                    <div class="ml-form-recaptcha ml-validate-required">
+                                        <script src="https://www.google.com/recaptcha/api.js"></script>
+                                        <div class="g-recaptcha" data-sitekey="6Lf1KHQUAAAAAFNKEX1hdSWCS3mRMv4FlFaNslaD"></div>
+                                    </div>
+
+                                    <input type="hidden" name="ml-submit" value="1">
+                                    <input type="hidden" name="anticsrf" value="true">
+                                    <div class="ml-form-embedSubmit">
+                                        <button type="submit">Join Newsletter</button>
+                                        <button disabled="disabled" style="display: none;" type="button" class="loading">
+                                            <span class="home-newsletter-sr-only">Loading...</span>
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+
+                            <div class="ml-form-successBody row-success" style="display: none;">
+                                <div class="ml-form-successContent">
+                                    <h4>You're on the list!</h4>
+                                    <p>Thanks for signing up. Watch your inbox for Whister updates.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- FINAL CTA -->
+        <section class="section-container reveal-hidden" id="download-cta">
+            <div class="cta-panel">
+                <h2>Ready when you are.</h2>
+                <p>Download Whister and make the web a little calmer.</p>
+                <a href="#all-platforms" class="btn-download">Download Whister</a>
+            </div>
+        </section>
+        
+        <section class="section-container reveal-hidden" id="download-cta">
+            <div class="cta-panel">
+                <h2>Join our Discord Server!</h2>
+                <p>Join And discuss about anything! About whister and a decicated channel to talk about anything i guess</p>
+                <a href="https://discord.gg/DVqA6vjcqb" class="btn-download">Join our discord</a>
+            </div>
+        </div> 
+        </section>
+        
+    </main>
+
+    <footer class="wf-main-footer">
+        <div class="wf-footer-layout">
+            <div class="wf-footer-info">
+                <div class="logo"><a href="index.html"><img src="whister-logo.png" width="30" height="30" alt="">Whister</a></div>
+                <p class="brand-text">A private, Chromium-based browser that feels like yours.</p>
+            </div>
+            <div class="wf-footer-column">
+                <h4>Product</h4>
+                <a href="#features">Features</a>
+                <a href="#all-platforms">Download</a>
+                <a href="#faq">FAQ</a>
+            </div>
+            <div class="wf-footer-column">
+                <h4>Resources</h4>
+                <a href="blog/index.html">Blog</a>
+                <a href="blog/beta-1.html">Beta 1 update</a>
+                <a href="https://github.com/joshhowis2013-ctrl/Whister-BETA-" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
+                <a href="privacy.html">Privacy Policy</a>
+            </div>
+            <div class="wf-footer-column">
+                <h4>More</h4>
+                <a href="#newsletter">Newsletter</a>
+                <a href="whister_friendly_privacy_companion%20(1).html">Privacy Suite</a>
+                <a href="https://atmos-web.com" target="_blank" rel="noopener noreferrer">Atmos Web</a>
+            </div>
+        </div>
+        <div class="wf-footer-copyright">
+            <p>&copy; 2026 Whister Software. All rights reserved.</p>
+            <p>Whister Beta 1</p>
+        </div>
+    </footer>
+    <script>
+        function ml_webform_success_46388045() {
+            var $ = ml_jQuery || jQuery;
+            $('.ml-subscribe-form-46388045 .row-success').show();
+            $('.ml-subscribe-form-46388045 .row-form').hide();
+        }
+    </script>
+    <script src="https://groot.mailerlite.com/js/w/webforms.min.js?v83147fa8ce2d95cb73ece7f28b469519" type="text/javascript"></script>
+    <script>
+        fetch('https://assets.mailerlite.com/jsonp/2662758/forms/199683029547878222/takel');
+    </script>
+</body>
+</html>
