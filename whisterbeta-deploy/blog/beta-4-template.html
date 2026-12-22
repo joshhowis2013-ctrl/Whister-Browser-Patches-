@@ -9,8 +9,18 @@
     <link rel="icon" type="image/png" href="../whister-logo.png">
     <link rel="stylesheet" href="../whister.css?v=5">
     <link rel="stylesheet" href="../ie.css?v=3">
+    <style>
+        .beta4-template .article-title { min-height: 1.05em; }
+        .beta4-template .template-typing { display: inline; border-right: 3px solid #60a5fa; animation: beta4-cursor .8s steps(1,end) infinite; }
+        .beta4-template .fix-summary { margin: 30px 0 42px; padding: 22px 24px; border: 1px solid rgba(96,165,250,.42); border-radius: 12px; background: linear-gradient(135deg,rgba(30,64,175,.18),rgba(15,23,42,.7)); }
+        .beta4-template .fix-summary h3 { margin: 0 0 8px; color: #bfdbfe; }
+        .beta4-template .fix-summary p { margin: 0 0 16px; color: #a9bad1; }
+        .beta4-template .fix-summary ul { margin-bottom: 0; }
+        @keyframes beta4-cursor { 50% { border-color: transparent; } }
+        @media (prefers-reduced-motion: reduce) { .beta4-template .template-typing { animation: none; } }
+    </style>
 </head>
-<body>
+<body class="beta4-template">
     <header class="navbar">
         <div class="nav-left">
             <div class="logo"><a href="../index.html" aria-label="Whister home"><img src="../whister-logo.png" width="30" height="30" alt="">Whister</a></div>
@@ -24,7 +34,7 @@
         <article>
             <header>
                 <p class="article-meta">Template · Replace before publishing · Whister Software</p>
-                <h1 class="article-title">Whister Beta 4: [release headline]</h1>
+                <h1 class="article-title" aria-label="Whister Beta 4: release template"><span class="template-typing" id="beta4-hero-text"></span></h1>
                 <p style="display:inline-block;margin:0 0 28px;padding:8px 13px;border:1px solid #fbbf24;border-radius:999px;background:rgba(251,191,36,.14);color:#fde68a;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;">DRAFT TEMPLATE · NOT A RELEASE</p>
             </header>
 
@@ -33,6 +43,18 @@
 
                 <h2>Beta 4 is here</h2>
                 <p>Today we are releasing Whister Beta 4, version <code>[VERSION]</code>. This build includes <strong>[ONE-SENTENCE SUMMARY OF THE RELEASE]</strong>.</p>
+
+                <div class="fix-summary">
+                    <h3>Candidate fix summary</h3>
+                    <p>Confirm each item against the final Beta 4 build before publishing this section.</p>
+                    <ul>
+                        <li><strong>Adaptive browser chrome:</strong> [Confirm adaptive tab-strip and top-bar behavior, including reserved-height handling].</li>
+                        <li><strong>Settings update state:</strong> [Confirm the paused automatic-delivery notice and disabled installer actions are present].</li>
+                        <li><strong>Update trust checks:</strong> [Confirm signed-manifest, SHA-256, and Authenticode validation behavior].</li>
+                        <li><strong>Installer experience:</strong> [Summarize verified animation, install-flow, and error-handling fixes].</li>
+                        <li><strong>Security transparency:</strong> [Link the Security Center and summarize any incident-status change].</li>
+                    </ul>
+                </div>
 
                 <h2>What&rsquo;s new</h2>
                 <ul>
@@ -69,5 +91,22 @@
             <p><a href="../index.html" style="color:var(--muted);text-decoration:none;">Back to home</a></p>
         </div>
     </footer>
+    <script>
+        (() => {
+            const target = document.getElementById("beta4-hero-text");
+            if (!target) return;
+            const text = "Whister Beta 4: release template";
+            if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                target.textContent = text;
+                return;
+            }
+            let index = 0;
+            const type = () => {
+                target.textContent = text.slice(0, index++);
+                if (index <= text.length) window.setTimeout(type, 65);
+            };
+            type();
+        })();
+    </script>
 </body>
 </html>
