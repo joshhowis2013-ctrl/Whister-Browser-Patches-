@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Whister Security Account</title><link rel="icon" href="whister-logo.png"><link rel="stylesheet" href="security.css"></head>
+<body>
+<div class="account-shell">
+    <aside class="account-sidebar" id="account-sidebar">
+        <a class="account-sidebar-brand" href="security.html"><span class="account-mark"><img src="whister-logo.png" alt=""></span><span><strong>WHISTER</strong><small>Security center</small></span></a>
+        <p class="sidebar-label">Workspace</p>
+        <nav class="account-nav" aria-label="Account navigation">
+            <a href="security.html"><span>◈</span><b>Dashboard</b></a>
+            <a class="active" href="account.html"><span>●</span><b>Account</b></a>
+            <a href="security-incidents.html"><span>!</span><b>Security reports</b></a>
+        </nav>
+        <div class="account-sidebar-footer"><span class="status-dot"></span><span><strong>Protected session</strong><small>Cloudflare Access</small></span></div>
+    </aside>
+    <main class="account-page">
+        <a class="row-link account-back" href="security.html">← Security dashboard</a>
+        <section class="account-card">
+            <div class="account-card-header">
+                <div class="account-mark"><img src="whister-logo.png" alt=""></div>
+                <div><p class="eyebrow">Whister Security</p><h1>Your security account</h1><p class="subtitle">Your identity is protected by Cloudflare Access.</p></div>
+                <a class="outline-button" href="https://security-api.whisterbrowser.com/cdn-cgi/access/logout">Sign out</a>
+            </div>
+            <div class="profile-layout">
+                <aside class="profile-sidebar" id="profile-sidebar" aria-label="Profile sections">
+                    <div class="profile-sidebar-header">
+                        <p class="eyebrow profile-sidebar-label">Profile</p>
+                        <button class="profile-sidebar-toggle" id="profile-sidebar-toggle" type="button" aria-expanded="true" aria-controls="profile-sidebar">Collapse</button>
+                    </div>
+                    <a class="active" href="#profile"><span aria-hidden="true">◉</span><b>Profile details</b></a>
+                    <a href="#appearance"><span aria-hidden="true">✦</span><b>Appearance</b></a>
+                    <a href="#privacy"><span aria-hidden="true">◌</span><b>Privacy</b></a>
+                    <a href="#security"><span aria-hidden="true">◇</span><b>Security</b></a>
+                </aside>
+                <div class="profile-content">
+                    <div class="account-identity" id="profile">
+                        <p class="eyebrow">Signed-in identity</p>
+                        <h2 id="account-username">Retrieving profile…</h2>
+                        <p id="account-role" class="account-role"></p>
+                        <p id="account-error" class="status-partial" role="alert" hidden></p>
+                    </div>
+                    <form id="profile-form" class="profile-form">
+                        <p class="eyebrow">Public profile</p>
+                        <label>Username<input name="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" required></label>
+                        <div class="avatar-upload" id="appearance">
+                            <div class="profile-preview"><span id="profile-avatar">W</span><div><strong>Profile picture</strong><small>JPG, PNG, WebP, or GIF up to 5 MB.</small></div></div>
+                            <label class="upload-button">Choose image<input id="avatar-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+                        </div>
+                        <label>Or use an image URL<input name="avatarUrl" type="url" placeholder="https://example.com/avatar.png"></label>
+                        <button class="outline-button" type="submit">Save profile</button>
+                    </form>
+                    <div class="profile-note" id="privacy"><strong>Privacy</strong><span>Your email is never shown in incident discussions.</span></div>
+                    <div class="profile-note" id="security"><strong>Security</strong><span>Cloudflare Access protects profile changes and uploads.</span></div>
+                </div>
+            </div>
+            <a class="account-action" href="security-incidents.html">Submit or review security reports <span>→</span></a>
+        </section>
+    </main>
+</div>
+<script>
+const API = "https://security-api.whisterbrowser.com";
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+const allowedAvatarTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+const errorNode = document.getElementById("account-error");
+
+function showAccountError(message) {
+    errorNode.textContent = message;
+    errorNode.hidden = !message;
+}
+
+async function readApiResponse(response, fallback) {
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+        throw new Error(fallback);
+    }
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || fallback);
+    return result;
+}
+
+const profileSidebar = document.getElementById("profile-sidebar");
+const profileSidebarToggle = document.getElementById("profile-sidebar-toggle");
+const profileLayout = document.querySelector(".profile-layout");
+profileSidebarToggle?.addEventListener("click", () => {
+    const collapsed = profileLayout.classList.toggle("profile-sidebar-collapsed");
+    profileSidebarToggle.setAttribute("aria-expanded", String(!collapsed));
+    profileSidebarToggle.textContent = collapsed ? "Expand" : "Collapse";
+    profileSidebar?.classList.toggle("is-collapsed", collapsed);
+});
+
+document.querySelectorAll(".profile-sidebar a").forEach((link) => {
+    link.addEventListener("click", () => {
+        document.querySelectorAll(".profile-sidebar a").forEach((item) => item.classList.remove("active"));
+        link.classList.add("active");
+    });
+});
+
+(async () => {
+    try {
+        const response = await fetch(`${API}/api/me`, {credentials: "include"});
+        const result = await readApiResponse(response, "Sign in through Cloudflare Access to continue.");
+        const user = result.user || {};
+        document.querySelector('[name="username"]').value = user.username || "Whister user";
+        document.querySelector('[name="avatarUrl"]').value = user.avatar_url || "";
+        document.getElementById("account-username").textContent = user.username || "Whister user";
+        document.getElementById("account-role").textContent = `Role: ${user.role || "member"}`;
+        renderAvatar(user);
+        document.getElementById("avatar-file").addEventListener("change", async (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (!allowedAvatarTypes.has(file.type)) {
+                showAccountError("Choose a JPG, PNG, WebP, or GIF image.");
+                event.target.value = "";
+                return;
+            }
+            if (file.size > MAX_AVATAR_BYTES) {
+                showAccountError("Profile images must be 5 MB or smaller.");
+                event.target.value = "";
+                return;
+            }
+            showAccountError("");
+            try {
+                const body = new FormData();
+                body.append("avatar", file);
+                const upload = await fetch(`${API}/api/me/avatar`, {method: "POST", credentials: "include", body});
+                const uploaded = await readApiResponse(upload, "Could not upload profile picture.");
+                document.querySelector('[name="avatarUrl"]').value = uploaded.avatar_url;
+                renderAvatar({username: document.querySelector('[name="username"]').value, avatar_url: uploaded.avatar_url});
+            } catch (error) {
+                showAccountError(error.message);
+            }
+        });
+        document.getElementById("profile-form").addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const button = form.querySelector("button");
+            button.disabled = true;
+            button.textContent = "Saving...";
+            showAccountError("");
+            try {
+                const save = await fetch(`${API}/api/me`, {
+                    method: "PATCH", credentials: "include",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify(Object.fromEntries(new FormData(form).entries()))
+                });
+                const saved = await readApiResponse(save, "Could not save profile.");
+                document.getElementById("account-username").textContent = saved.user.username || "Whister user";
+                document.getElementById("account-role").textContent = `Role: ${saved.user.role || "member"}`;
+                renderAvatar(saved.user);
+                button.textContent = "Saved";
+                window.setTimeout(() => { button.textContent = "Save profile"; }, 1400);
+            } catch (error) {
+                showAccountError(error.message);
+                button.textContent = "Save profile";
+            } finally {
+                button.disabled = false;
+            }
+        });
+    } catch (error) {
+        document.getElementById("account-username").textContent = "Authentication required";
+        showAccountError(error.message);
+    }
+})();
+function renderAvatar(user) {
+    const target = document.getElementById("profile-avatar");
+    target.replaceChildren();
+    if (user.avatar_url) {
+        const image = document.createElement("img");
+        image.src = user.avatar_url;
+        image.alt = `${user.username} profile picture`;
+        image.referrerPolicy = "no-referrer";
+        target.append(image);
+    } else {
+        target.textContent = (user.username || "W").slice(0, 1).toUpperCase();
+    }
+}
+</script>
+</body>
+</html>
