@@ -325,11 +325,19 @@ h2 { font-size: 19px; }
 .upload-button { display: inline-flex !important; width: max-content; padding: 8px 11px; border: 1px solid #385276; border-radius: 7px; color: var(--security-blue) !important; cursor: pointer; }
 .upload-button input { display: none; }
 @media (max-width: 850px) {
-  .account-sidebar { width: 100%; height: auto; min-height: 64px; padding: 18px; border-right: 0; border-bottom: 2px solid var(--security-blue); }
+  .account-shell { display: block; }
+  .account-sidebar { position: static; inset: auto; width: 100%; height: auto; min-height: 64px; padding: 18px; border-right: 0; border-bottom: 2px solid var(--security-blue); }
   .account-sidebar-brand { margin: 10px 4px 16px; }
   .account-nav { display: flex; flex-wrap: wrap; }
   .account-sidebar-footer { display: none; }
-  .account-page { width: 100%; margin-left: 0; padding: 180px 18px 30px; }
+  .account-page { width: 100%; margin-left: 0; padding: 28px 18px 30px; }
+  .account-card-header { padding: 24px 20px; gap: 12px; }
+  .account-card-header > div:nth-child(2) { min-width: 0; }
+  .account-card-header .outline-button { margin-left: 70px; }
+  .account-identity { padding: 24px 20px; }
+  .profile-form { margin-right: 20px; margin-left: 20px; padding: 18px; }
+  .profile-note { margin-right: 20px; margin-left: 20px; }
+  .account-action { margin-right: 20px; margin-left: 20px; }
   .profile-layout, .profile-layout.profile-sidebar-collapsed { grid-template-columns: 1fr; }
   .profile-sidebar { border-right: 0; border-bottom: 1px solid var(--security-border); }
   .profile-sidebar-header { margin-bottom: 5px; }
