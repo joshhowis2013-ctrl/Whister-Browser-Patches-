@@ -44,7 +44,7 @@
         </section>
 
         <section class="briefing-grid" aria-label="Incident overview">
-            <article class="briefing-card wide">
+            <article class="briefing-card wide overview-reveal">
                 <div class="card-heading"><span class="card-index">01</span><h2>What changed</h2><span class="card-rule"></span></div>
                 <p>Whister identified a gap in its built-in update flow: the previous path validated update metadata and a downloaded hash but did not complete the required signed-manifest and installer trust checks before launch.</p>
                 <div class="check-list">
@@ -54,14 +54,14 @@
                 </div>
             </article>
 
-            <article class="briefing-card pause-card">
+            <article class="briefing-card pause-card overview-reveal">
                 <div class="card-heading"><span class="card-index">02</span><h2>Why paused</h2></div>
                 <p>Pausing automatic delivery prevents an unvalidated public package from moving through the release channel.</p>
                 <button class="details-toggle" type="button" aria-expanded="false" aria-controls="pause-details">Show control details <span>+</span></button>
                 <div class="hidden-details" id="pause-details" hidden>Local test certificates and unsigned packages are not being promoted to the public feed. Production signing must match the updater trust configuration before delivery resumes.</div>
             </article>
 
-            <article class="briefing-card">
+            <article class="briefing-card overview-reveal">
                 <div class="card-heading"><span class="card-index">03</span><h2>Release gate</h2></div>
                 <div class="gate-list">
                     <div class="gate complete"><i>✓</i><span>Updater hardening implemented</span><b>DONE</b></div>
@@ -71,7 +71,7 @@
                 </div>
             </article>
 
-            <article class="briefing-card timeline-card">
+            <article class="briefing-card timeline-card overview-reveal">
                 <div class="card-heading"><span class="card-index">04</span><h2>Response timeline</h2></div>
                 <ol class="timeline">
                     <li><time>20 DEC</time><span>Critical update-integrity gap disclosed</span></li>

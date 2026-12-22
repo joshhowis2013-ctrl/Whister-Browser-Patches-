@@ -46,7 +46,7 @@
         item.addEventListener("animationend", () => item.classList.remove("faq-opening"));
     });
 
-    const revealItems = document.querySelectorAll("[data-reveal]");
+    const revealItems = document.querySelectorAll(".overview-reveal");
     if (reduced || !("IntersectionObserver" in window)) {
         revealItems.forEach((item) => item.classList.add("is-visible"));
     } else {
