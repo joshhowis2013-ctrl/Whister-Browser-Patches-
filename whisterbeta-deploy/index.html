@@ -476,6 +476,24 @@
         </div>
     </footer>
     <script>
+        (function () {
+            var osText = document.getElementById('os-text');
+            if (!osText) return;
+            var platform = ((navigator.userAgentData && navigator.userAgentData.platform) ||
+                navigator.platform || navigator.userAgent || '').toLowerCase();
+            var userAgent = (navigator.userAgent || '').toLowerCase();
+            if (platform.indexOf('win') !== -1 || userAgent.indexOf('windows') !== -1) {
+                osText.textContent = 'Windows 10 or 11 (64-bit)';
+            } else if (platform.indexOf('mac') !== -1 || userAgent.indexOf('mac os') !== -1) {
+                osText.textContent = 'macOS developer build available';
+            } else if (platform.indexOf('linux') !== -1 || userAgent.indexOf('linux') !== -1) {
+                osText.textContent = 'Linux build coming later';
+            } else {
+                osText.textContent = 'Windows 10 or 11 (64-bit) recommended';
+            }
+        }());
+    </script>
+    <script>
         function ml_webform_success_46388045() {
             var $ = ml_jQuery || jQuery;
             $('.ml-subscribe-form-46388045 .row-success').show();
