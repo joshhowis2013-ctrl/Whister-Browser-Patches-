@@ -33,7 +33,7 @@
         <a href="index.html" class="back-link">&larr; All articles</a>
         <article>
             <header>
-                <p class="article-meta">Beta 4 release update · Whister Software</p>
+                <p class="article-meta"><time datetime="2026-12-22">December 22, 2026</time> · Beta 4 · Version 160.0.8171.2 · Whister Software</p>
                 <h1 class="article-title" aria-label="Whister Beta 4 release"><span class="template-typing" id="beta4-hero-text"></span></h1>
                 <p style="display:inline-block;margin:0 0 28px;padding:8px 13px;border:1px solid #fbbf24;border-radius:999px;background:rgba(251,191,36,.14);color:#fde68a;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;">RELEASE UPDATE · AUTOMATIC UPDATES PAUSED</p>
             </header>
@@ -41,8 +41,8 @@
             <div class="article-content">
                 <p><strong>Release note:</strong> Beta 4 includes the security hardening work described below. Automatic updates remain paused while production signing and final release validation are completed.</p>
 
-                <h2>Beta 4 is here</h2>
-                <p>Today we are releasing Whister Beta 4, version <code>[VERSION]</code>. This build includes <strong>[ONE-SENTENCE SUMMARY OF THE RELEASE]</strong>.</p>
+                <h2>Beta 4 release update</h2>
+                <p>The Beta 4 build is prepared for validation at version <code>160.0.8171.2</code>. It includes adaptive browser controls, update-integrity hardening, and clearer security status reporting.</p>
 
                 <div class="fix-summary">
                     <h3>Security fix summary</h3>
@@ -69,14 +69,31 @@
 
                 <h2>Known limitations</h2>
                 <ul>
-                    <li>[Known issue, affected platform, or workaround].</li>
-                    <li>[Known issue, affected platform, or workaround].</li>
+                    <li><strong>Automatic updates are paused:</strong> production signing and end-to-end release validation are not complete.</li>
+                    <li><strong>Installer trust is not final:</strong> do not treat an unsigned or locally signed package as a production Whister release.</li>
+                    <li><strong>Beta status:</strong> this build is still pre-release software and may contain platform-specific bugs.</li>
+                    <li><strong>Settings actions:</strong> installer download and launch controls remain intentionally disabled while the release gate is held.</li>
+                </ul>
+
+                <h2>Compatibility and testing</h2>
+                <ul>
+                    <li><strong>Platform:</strong> Windows 10 and Windows 11, x64 Beta build.</li>
+                    <li><strong>Installer:</strong> animated offline installer package prepared for controlled testing.</li>
+                    <li><strong>Testing focus:</strong> adaptive tab layouts, settings persistence, signature rejection, installer error handling, and clean-machine installation.</li>
                 </ul>
 
                 <h2>Download</h2>
                 <p>Download only from the official Whister channel. Verify the signature and checksum before installation.</p>
                 <p><a class="btn-download" href="https://github.com/joshhowis2013-ctrl/Whister-BETA-/releases/download/4.0/WhisterAnimatedSetup-160.0.8171.2.exe">Download Whister Beta 4</a></p>
-                <p><strong>Version:</strong> <code>Beta 4</code><br><strong>SHA-256:</strong> <code>df59c7a62f38ea2fc433b98b12f45113e3c0aab731df32b2f0685c4680a3d2cb</code></p>
+                <p><strong>Version:</strong> <code>160.0.8171.2</code><br><strong>SHA-256:</strong> <code>DF59C7A62F38EA2FC433B98B12F45113E3C0AAB731DF32B2F0685C4680A3D2CB</code></p>
+
+                <h2>Validation checklist</h2>
+                <ul>
+                    <li>Adaptive tab and top-bar behavior compiled into the Beta build.</li>
+                    <li>Settings paused-state UI compiled and installer actions disabled.</li>
+                    <li>Offline animated installer built successfully.</li>
+                    <li>Production certificate and final public-feed verification: <strong>pending</strong>.</li>
+                </ul>
 
                 <h2>What&rsquo;s next</h2>
                 <p>Production signing, clean Windows validation, and public-feed verification must pass before automatic delivery resumes. The incident status will be updated when those checks are complete.</p>
