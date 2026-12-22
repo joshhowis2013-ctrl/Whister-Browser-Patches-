@@ -18,6 +18,8 @@
         .thanks-container > *:nth-child(4) { animation-delay: .3s; }
         .beta4-alert { border: 2px solid #facc15; border-radius: 14px; padding: 16px 18px; margin: 22px 0; background: rgba(120, 53, 15, .3); color: #fef3c7; animation: thanks-pulse 2.4s ease-in-out infinite; }
         .beta4-alert-symbol { margin-right: 7px; color: #facc15; font-size: 1.25em; vertical-align: -.1em; }
+        .thanks-typing::after { content: "|"; margin-left: 4px; color: #93c5fd; animation: thanks-cursor .8s steps(1) infinite; }
+        @keyframes thanks-cursor { 50% { opacity: 0; } }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; } }
     </style>
 </head>
@@ -34,7 +36,7 @@
 
     <main class="thanks-container">
         <div class="status-badge"><span class="pulse-dot"></span><span>Your Whister Beta 4 download has started</span></div>
-        <h1>Thanks for downloading Whister.</h1>
+        <h1><span class="thanks-typing" id="thanks-typing" aria-label="Thanks for downloading Whister">Thanks for downloading Whister.</span></h1>
         <p class="thanks-lead">The Beta 4 validation installer should appear in your downloads. If it did not start, use the button below.</p>
         <div class="beta4-alert" role="alert"><strong><span class="beta4-alert-symbol" aria-hidden="true">&#9888;</span>Reminder:</strong> this installer is unsigned and for controlled testing only. Do not treat it as a production-safe Whister release.</div>
 
@@ -67,5 +69,21 @@
         </div>
         <iframe name="download-bridge" title="Download helper" style="display:none;width:0;height:0;border:0;"></iframe>
     </main>
+    <script>
+        (function () {
+            var target = document.getElementById('thanks-typing');
+            if (!target) return;
+            var fullText = target.textContent;
+            var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (reduceMotion) return;
+            target.textContent = '';
+            var index = 0;
+            function typeNext() {
+                target.textContent = fullText.slice(0, index++);
+                if (index <= fullText.length) window.setTimeout(typeNext, 58);
+            }
+            typeNext();
+        }());
+    </script>
 </body>
 </html>
