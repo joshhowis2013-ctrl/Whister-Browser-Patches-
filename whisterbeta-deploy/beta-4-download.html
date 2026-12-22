@@ -10,6 +10,28 @@
     <link rel="stylesheet" href="whister.css?v=3">
     <link rel="stylesheet" href="ie.css?v=3">
     <script src="whister.js?v=2"></script>
+    <style>
+        @keyframes beta4-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes beta4-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(248, 113, 113, .16); } 50% { box-shadow: 0 0 0 10px rgba(248, 113, 113, 0); } }
+        @keyframes beta4-scan { from { background-position: 0 0; } to { background-position: 0 18px; } }
+        main > section, main > div { animation: beta4-rise .7s var(--ease) both; }
+        main > section:nth-child(2) { animation-delay: .12s; }
+        main > div { animation-delay: .24s; }
+        .beta4-warning {
+            animation: beta4-pulse 2.2s ease-in-out infinite;
+            background-image: linear-gradient(135deg, rgba(120, 53, 15, .55), rgba(251, 191, 36, .16));
+            background-size: 100% 180%;
+            animation-name: beta4-pulse, beta4-scan;
+            animation-duration: 2.2s, 1.8s;
+            animation-iteration-count: infinite, infinite;
+        }
+        .beta4-warning strong { color: #fef08a; letter-spacing: .08em; }
+        .beta4-warning p { color: #fff7ed; }
+        .beta4-warning-symbol { display: inline-block; margin-right: 8px; color: #facc15; font-size: 1.3em; vertical-align: -.1em; }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; }
+        }
+    </style>
 </head>
 <body>
     <header class="navbar">
@@ -35,9 +57,10 @@
         </section>
 
         <section style="display:grid;gap:18px;margin:36px 0;">
-            <div style="padding:24px;border:1px solid rgba(251,191,36,.45);border-radius:16px;background:rgba(251,191,36,.1);">
-                <h2 style="color:#fde68a;">Important testing notice</h2>
-                <p style="margin-bottom:0;">This package is an unsigned validation build. Production Authenticode signing and final release validation are still pending. Do not use it as a production-safe release or through automatic updates.</p>
+            <div class="beta4-warning" role="alert" style="padding:24px;border:2px solid #facc15;border-radius:16px;background:rgba(120,53,15,.3);">
+                <strong><span class="beta4-warning-symbol" aria-hidden="true">&#9888;</span>STOP AND READ BEFORE DOWNLOADING</strong>
+                <h2 style="color:#fef08a;margin-top:8px;">Unsigned validation installer</h2>
+                <p style="margin-bottom:0;">This Beta 4 executable is not Authenticode-signed. Production signing and final release validation are still pending. Use it only for controlled testing, never for a production machine, and never through automatic updates.</p>
             </div>
             <div style="padding:24px;border:1px solid var(--border);border-radius:16px;background:rgba(17,27,44,.8);">
                 <h2>What is included</h2>

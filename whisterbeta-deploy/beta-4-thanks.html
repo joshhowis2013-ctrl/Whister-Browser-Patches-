@@ -9,6 +9,17 @@
     <link rel="stylesheet" href="whister.css?v=3">
     <link rel="stylesheet" href="ie.css?v=3">
     <script src="whister.js?v=2"></script>
+    <style>
+        @keyframes thanks-fade { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes thanks-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+        .thanks-container > * { animation: thanks-fade .65s var(--ease) both; }
+        .thanks-container > *:nth-child(2) { animation-delay: .1s; }
+        .thanks-container > *:nth-child(3) { animation-delay: .2s; }
+        .thanks-container > *:nth-child(4) { animation-delay: .3s; }
+        .beta4-alert { border: 2px solid #facc15; border-radius: 14px; padding: 16px 18px; margin: 22px 0; background: rgba(120, 53, 15, .3); color: #fef3c7; animation: thanks-pulse 2.4s ease-in-out infinite; }
+        .beta4-alert-symbol { margin-right: 7px; color: #facc15; font-size: 1.25em; vertical-align: -.1em; }
+        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; } }
+    </style>
 </head>
 <body data-autodownload>
     <header class="navbar">
@@ -25,6 +36,7 @@
         <div class="status-badge"><span class="pulse-dot"></span><span>Your Whister Beta 4 download has started</span></div>
         <h1>Thanks for downloading Whister.</h1>
         <p class="thanks-lead">The Beta 4 validation installer should appear in your downloads. If it did not start, use the button below.</p>
+        <div class="beta4-alert" role="alert"><strong><span class="beta4-alert-symbol" aria-hidden="true">&#9888;</span>Reminder:</strong> this installer is unsigned and for controlled testing only. Do not treat it as a production-safe Whister release.</div>
 
         <div class="steps-grid">
             <div class="step-card">
