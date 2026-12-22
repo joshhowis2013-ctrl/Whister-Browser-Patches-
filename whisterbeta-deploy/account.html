@@ -35,13 +35,14 @@
                     <button class="profile-nav-button" type="button" data-section="sessions"><span aria-hidden="true">↗</span><b>Sessions</b></button>
                 </aside>
                 <div class="profile-content">
-                    <div class="account-identity" id="profile">
+                    <div class="account-panel active" id="profile-panel" data-panel="profile">
+                        <div class="account-identity" id="profile">
                         <p class="eyebrow">Signed-in identity</p>
                         <h2 id="account-username">Retrieving profile…</h2>
                         <p id="account-role" class="account-role"></p>
                         <p id="account-error" class="status-partial" role="alert" hidden></p>
-                    </div>
-                    <form id="profile-form" class="profile-form">
+                        </div>
+                        <form id="profile-form" class="profile-form">
                         <p class="eyebrow">Public profile</p>
                         <label>Username<input name="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" required></label>
                         <div class="avatar-upload" id="appearance">
@@ -50,19 +51,20 @@
                         </div>
                         <label>Or use an image URL<input name="avatarUrl" type="url" placeholder="https://example.com/avatar.png"></label>
                         <button class="outline-button" type="submit">Save profile</button>
-                    </form>
-                    <section class="account-settings-panel" id="privacy">
+                        </form>
+                    </div>
+                    <section class="account-panel account-settings-panel" id="privacy" data-panel="privacy">
                         <p class="eyebrow">Privacy</p>
                         <p class="settings-description">Your email, browsing history, page contents, and URLs are not shared through this setting.</p>
-                        <label class="setting-row"><span><strong>Share minimal diagnostics with Whister</strong><small>Optional and off by default. If enabled by a future compatible release, only app version, platform, and error categories may be shared.</small></span><input id="minimal-diagnostics" type="checkbox"></label>
+                        <label class="setting-row"><span class="setting-copy"><strong>Share minimal diagnostics with Whister</strong><small>Optional and off by default. If enabled by a future compatible release, only app version, platform, and error categories may be shared.</small></span><input id="minimal-diagnostics" type="checkbox"><span class="setting-switch" aria-hidden="true"><span></span></span></label>
                     </section>
-                    <div class="profile-note" id="security"><strong>Security</strong><span>Cloudflare Access protects profile changes and uploads.</span></div>
-                    <section class="account-settings-panel" id="notifications">
+                    <div class="account-panel profile-note" id="security" data-panel="security"><strong>Security</strong><span>Cloudflare Access protects profile changes and uploads.</span></div>
+                    <section class="account-panel account-settings-panel" id="notifications" data-panel="notifications">
                         <p class="eyebrow">Notifications</p>
-                        <label class="setting-row"><span><strong>Security incident updates</strong><small>Receive important status changes for active incidents.</small></span><input id="incident-notifications" type="checkbox" checked></label>
-                        <label class="setting-row"><span><strong>Release-gate changes</strong><small>Notify me when automatic delivery status changes.</small></span><input id="release-notifications" type="checkbox" checked></label>
+                        <label class="setting-row"><span class="setting-copy"><strong>Security incident updates</strong><small>Receive important status changes for active incidents.</small></span><input id="incident-notifications" type="checkbox" checked><span class="setting-switch" aria-hidden="true"><span></span></span></label>
+                        <label class="setting-row"><span class="setting-copy"><strong>Release-gate changes</strong><small>Notify me when automatic delivery status changes.</small></span><input id="release-notifications" type="checkbox" checked><span class="setting-switch" aria-hidden="true"><span></span></span></label>
                     </section>
-                    <section class="account-settings-panel" id="sessions">
+                    <section class="account-panel account-settings-panel" id="sessions" data-panel="sessions">
                         <p class="eyebrow">Sessions</p>
                         <div class="session-row"><span class="status-dot"></span><span><strong>Current browser session</strong><small>Protected by Cloudflare Access</small></span><b>ACTIVE</b></div>
                         <a class="outline-button" href="https://security-api.whisterbrowser.com/cdn-cgi/access/logout">Sign out of this session</a>
@@ -108,7 +110,15 @@ document.querySelectorAll(".profile-nav-button").forEach((button) => {
     button.addEventListener("click", () => {
         document.querySelectorAll(".profile-nav-button").forEach((item) => item.classList.remove("active"));
         button.classList.add("active");
-        document.getElementById(button.dataset.section)?.scrollIntoView({behavior: "smooth", block: "start"});
+        const section = button.dataset.section;
+        const panel = document.querySelector(`[data-panel="${section}"]`) ||
+            document.querySelector('[data-panel="profile"]');
+        document.querySelectorAll(".account-panel").forEach((item) => item.classList.toggle("active", item === panel));
+        if (section === "appearance") {
+            panel.querySelector("#appearance")?.scrollIntoView({behavior: "smooth", block: "center"});
+        } else {
+            panel?.scrollIntoView({behavior: "smooth", block: "nearest"});
+        }
     });
 });
 
