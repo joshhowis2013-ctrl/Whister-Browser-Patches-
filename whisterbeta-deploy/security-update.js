@@ -1,6 +1,7 @@
 (() => {
     const clock = document.getElementById("live-clock");
     const title = document.getElementById("briefing-title");
+    const pageLoader = document.getElementById("page-loader");
     const toggle = document.querySelector(".details-toggle");
     const details = document.getElementById("pause-details");
 
@@ -15,6 +16,15 @@
     }
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (pageLoader) {
+        const hideLoader = () => pageLoader.classList.add("is-hidden");
+        if (reduced) {
+            hideLoader();
+        } else {
+            window.addEventListener("load", () => window.setTimeout(hideLoader, 850), { once: true });
+            window.setTimeout(hideLoader, 2400);
+        }
+    }
     if (title) {
         const titleText = "Trust first. Updates paused.";
         if (reduced) {
