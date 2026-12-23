@@ -6,11 +6,15 @@ on:
   push:
     paths:
       - 'patches/common/**'
+      - 'patches/160.0.8171.0/**'
+      - 'patches/Get-WhisterPatchPath.ps1'
       - '.github/workflows/check-patches.yml'
       - '.github/scripts/check-chromium-patches.ps1'
   pull_request:
     paths:
       - 'patches/common/**'
+      - 'patches/160.0.8171.0/**'
+      - 'patches/Get-WhisterPatchPath.ps1'
       - '.github/workflows/check-patches.yml'
       - '.github/scripts/check-chromium-patches.ps1'
   workflow_dispatch:
