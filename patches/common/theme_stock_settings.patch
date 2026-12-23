@@ -1,7 +1,7 @@
 diff --git a/chrome/browser/resources/settings/settings_vars.css b/chrome/browser/resources/settings/settings_vars.css
 --- a/chrome/browser/resources/settings/settings_vars.css
 +++ b/chrome/browser/resources/settings/settings_vars.css
-@@ -24,2 +24,15 @@ html {
+@@ -24,1 +24,14 @@ html {
    --cr-radio-group-item-padding: 0;
 +  --settings-whister-accent-color: rgb(37, 99, 235);
 +  --settings-whister-accent-hover-color: rgb(29, 78, 216);
@@ -16,7 +16,6 @@ diff --git a/chrome/browser/resources/settings/settings_vars.css b/chrome/browse
 +  --color-settings-nav-menu-item-foreground: rgb(37, 54, 82);
 +  --color-settings-nav-menu-item-icon: rgb(42, 78, 126);
 +  --color-toolbar-search-field-text-color: white;
- }
 @@ -28,6 +41,19 @@ html {
  @media (prefers-color-scheme: dark) {
    html {
@@ -83,19 +82,11 @@ diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.css b
 diff --git a/chrome/browser/resources/settings/settings_shared_lit.css b/chrome/browser/resources/settings/settings_shared_lit.css
 --- a/chrome/browser/resources/settings/settings_shared_lit.css
 +++ b/chrome/browser/resources/settings/settings_shared_lit.css
-@@ -15,9 +15,12 @@
+@@ -15,1 +15,4 @@
  :host-context([settings-refresh-2026]) {
 +  --color-settings-nav-menu-item-background: rgba(96, 165, 250, .14);
 +  --color-settings-nav-menu-item-foreground-selected:
 +      var(--settings-whister-accent-color);
-   --cr-active-background-color: var(--color-settings-row-background-active);
-   --cr-card-border-radius: 16px;
-   --cr-hover-background-color: var(--color-settings-row-background-hovered);
-   --cr-section-vertical-padding: 16px;
-   --cr-card-background-color: transparent;
-   --cr-card-shadow: none;
-   --cr-separator-line: none;
-   --cr-title-text-color: var(--color-settings-title-text);
 @@ -48,6 +48,10 @@
    .cr-row,
    .list-frame {
