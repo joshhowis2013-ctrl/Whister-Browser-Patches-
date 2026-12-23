@@ -44,6 +44,7 @@ gclient sync --with_branch_heads --with_tags --jobs=4 --force --no-history
 
 
 # 4. APPLY LAYERED PATCH MODULES
+. (Join-Path $MyRepoDir 'patches\Get-WhisterPatchPath.ps1')
 Write-Host ">>> Merging shared features..." -ForegroundColor Cyan
 $EnabledCommonPatchNames = @(
     "custom_omnibox_placeholder.patch",
@@ -64,10 +65,11 @@ if (-not $UseStockNewTab) {
 $EnabledCommonPatchNames += "whister_url_scheme.patch"
 $EnabledCommonPatchNames += "whister_ubo.patch"
 $CommonPatches = foreach ($PatchName in $EnabledCommonPatchNames) {
-    $PatchPath = Join-Path "$MyRepoDir\patches\common" $PatchName
+    $PatchPath = Get-WhisterPatchPath -RepoRoot $MyRepoDir -PatchName $PatchName -ChromiumRef $TargetChromiumVersion
     if (-not (Test-Path $PatchPath)) {
         throw "Required compatible patch is missing: $PatchPath"
     }
+    Write-Host "Selected patch: $PatchPath" -ForegroundColor DarkGray
     Get-Item $PatchPath
 }
 $DeferredCommonPatches = Get-ChildItem -Path "$MyRepoDir\patches\common\*.patch" -ErrorAction SilentlyContinue |

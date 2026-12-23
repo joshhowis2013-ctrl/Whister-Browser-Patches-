@@ -80,16 +80,13 @@ index f35b42be33952..016f2952273d5 100644
  #include "chrome/common/pref_names.h"
  #include "components/prefs/pref_service.h"
  #include "content/public/browser/web_contents.h"
-@@ -62,6 +63,9 @@ enum class DefaultPinnedExtensionState {
+@@ -62,3 +63,6 @@ enum class DefaultPinnedExtensionState {
    kMaxValue = kUnpinned,
  };
  
 +constexpr char kUBlockOriginDefaultPinAppliedPref[] =
 +    "ublock_origin_default_toolbar_pin_applied";
 +
- }  // namespace
- 
- ToolbarActionsModel::ToolbarActionsModel(
 @@ -213,6 +217,7 @@ void ToolbarActionsModel::OnExtensionLoaded(
    if (!HasAction(extension->id()) && ShouldAddExtension(extension)) {
      AddAction(extension->id());
@@ -142,14 +139,11 @@ diff --git a/chrome/browser/ui/toolbar/toolbar_actions_model_unittest.cc b/chrom
 index 7148c3bbbe78c..a50189965338e 100644
 --- a/chrome/browser/ui/toolbar/toolbar_actions_model_unittest.cc
 +++ b/chrome/browser/ui/toolbar/toolbar_actions_model_unittest.cc
-@@ -35,6 +35,7 @@
+@@ -35,3 +35,4 @@
  #include "chrome/browser/ui/toolbar/test_toolbar_action_view_model.h"
  #include "chrome/browser/ui/toolbar/toolbar_actions_model_factory.h"
  #include "chrome/browser/ui/ui_features.h"
 +#include "chrome/common/extensions/extension_constants.h"
- #include "chrome/common/pref_names.h"
- #include "components/crx_file/id_util.h"
- #include "components/policy/core/common/policy_map.h"
 @@ -1145,6 +1146,27 @@ TEST_F(ToolbarActionsModelUnitTest, IsActionPinnedCorrespondsToPinningState) {
    EXPECT_FALSE(toolbar_model()->IsActionPinned(browser_action_a()->id()));
  }

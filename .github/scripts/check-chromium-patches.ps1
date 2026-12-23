@@ -7,6 +7,7 @@ $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $PatchDir = Join-Path $RepoRoot 'patches\common'
 $ChromiumDir = Join-Path $RepoRoot 'chromium-src'
 $Ref = if ([string]::IsNullOrWhiteSpace($env:CHROMIUM_REF)) { 'main' } else { $env:CHROMIUM_REF }
+. (Join-Path $RepoRoot 'patches\Get-WhisterPatchPath.ps1')
 
 # Keep Chromium and patch files as stored. Windows CRLF conversion makes
 # git apply search for CR characters that Chromium sources do not contain.
@@ -82,7 +83,11 @@ Write-GitHubEnv -Name 'CHROMIUM_SHA' -Value $Sha
 Write-Host "Checked out Chromium $Ref at $Sha"
 
 $EnabledPatches = @(Get-ChildItem -Path $PatchDir -Filter '*.patch' | Sort-Object Name |
-    Where-Object { $Deferred -notcontains $_.Name })
+    Where-Object { $Deferred -notcontains $_.Name } |
+    ForEach-Object {
+        $resolved = Get-WhisterPatchPath -RepoRoot $RepoRoot -PatchName $_.Name -ChromiumRef $Ref
+        Get-Item -LiteralPath $resolved
+    })
 
 $SparsePaths = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 $RequiredFiles = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -148,9 +153,11 @@ foreach ($patch in (Get-ChildItem -Path $PatchDir -Filter '*.patch' | Sort-Objec
         continue
     }
 
-    Write-Host "Checking $($patch.Name)..."
+    $resolvedPath = Get-WhisterPatchPath -RepoRoot $RepoRoot -PatchName $patch.Name -ChromiumRef $Ref
+    $resolvedRelative = $resolvedPath.Substring($RepoRoot.Length).TrimStart('\', '/') -replace '\\', '/'
+    Write-Host "Checking $($patch.Name) from $resolvedRelative..."
     $normalizedPath = Join-Path $TempPatchDir $patch.Name
-    $normalizedText = Get-NormalizedPatchText -Path $patch.FullName
+    $normalizedText = Get-NormalizedPatchText -Path $resolvedPath
     [System.IO.File]::WriteAllText($normalizedPath, $normalizedText, $Utf8NoBom)
 
     # Match update_and_build.ps1: these patches use zero-context hunks and
@@ -159,7 +166,7 @@ foreach ($patch in (Get-ChildItem -Path $PatchDir -Filter '*.patch' | Sort-Objec
     if ($LASTEXITCODE -ne 0) {
         $first = ($out -split "`n" | Where-Object { $_ -match '^error:' } | Select-Object -First 1)
         if ($first) { $first = $first.Trim() } else { $first = 'git apply --check failed' }
-        Write-Host "::error file=patches/common/$($patch.Name),title=Patch no longer applies::$first"
+        Write-Host "::error file=$resolvedRelative,title=Patch no longer applies::$first"
         Write-Host "::group::$($patch.Name) - full git output"
         Write-Host $out
         Write-Host "::endgroup::"
