@@ -6,6 +6,13 @@ on:
   push:
     paths:
       - 'patches/common/**'
+      - '.github/workflows/check-patches.yml'
+      - '.github/scripts/check-chromium-patches.ps1'
+  pull_request:
+    paths:
+      - 'patches/common/**'
+      - '.github/workflows/check-patches.yml'
+      - '.github/scripts/check-chromium-patches.ps1'
   workflow_dispatch:
     inputs:
       chromium_ref:
@@ -28,84 +35,9 @@ jobs:
       - name: Checkout Whister repository
         uses: actions/checkout@v4
 
-      - name: Sparse-checkout Chromium target paths
+      - name: Check Whister patches against Chromium
         shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $Ref = $env:CHROMIUM_REF
-
-          # Chromium paths exceed Windows' 260-char limit
-          git config --global core.longpaths true
-
-          git clone --depth=1 --filter=blob:none --sparse --branch $Ref `
-            https://chromium.googlesource.com/chromium/src.git chromium-src
-          if ($LASTEXITCODE -ne 0) { throw "git clone failed for Chromium ref '$Ref'" }
-
-          Set-Location chromium-src
-
-          # Cone mode: a parent directory already includes everything beneath it
-          git sparse-checkout set --cone `
-            chrome/app `
-            chrome/browser `
-            chrome/common `
-            chrome/installer/mini_installer `
-            chrome/renderer `
-            chrome/tools/build/win `
-            components/metrics `
-            content/common `
-            ui/views/bubble `
-            ui/webui/resources/css
-          if ($LASTEXITCODE -ne 0) { throw "git sparse-checkout failed" }
-
-          $Sha = git rev-parse HEAD
-          "CHROMIUM_SHA=$Sha" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-          Write-Host "Checked out Chromium $Ref at $Sha"
-
-      - name: Dry-run Whister patches
-        shell: pwsh
-        run: |
-          Set-Location chromium-src
-          $Deferred = @(
-            "disable_telemetry.patch",
-            "register_whister_factory.patch",
-            "register_whister_resources.patch",
-            "register_whister_scheme.patch",
-            "whister_blocker_ui.patch",
-            "whister_domain_blocker.patch",
-            "whister_url_constants.patch"
-          )
-          $Failed  = @()
-          $Short   = $env:CHROMIUM_SHA.Substring(0, 10)
-          $Summary = @("## Patch check vs Chromium ``$env:CHROMIUM_REF`` @ ``$Short``", "",
-                       "| Patch | Result |", "|---|---|")
-
-          foreach ($p in Get-ChildItem ..\patches\common\*.patch | Sort-Object Name) {
-            if ($Deferred -contains $p.Name) {
-              Write-Host "Skipping deferred patch: $($p.Name)"
-              $Summary += "| $($p.Name) | skipped (deferred) |"
-              continue
-            }
-            Write-Host "Checking $($p.Name)..."
-            $out = git apply --check --verbose $p.FullName 2>&1 | Out-String
-            if ($LASTEXITCODE -ne 0) {
-              $first = ($out -split "`n" | Where-Object { $_ -match '^error:' } |
-                        Select-Object -First 1)
-              if ($first) { $first = $first.Trim() } else { $first = "git apply --check failed" }
-              Write-Host "::error file=patches/common/$($p.Name),title=Patch no longer applies::$first"
-              Write-Host "::group::$($p.Name) - full git output"
-              Write-Host $out
-              Write-Host "::endgroup::"
-              $Failed  += $p.Name
-              $Summary += "| $($p.Name) | ❌ $($first -replace '\|','\|') |"
-            } else {
-              $Summary += "| $($p.Name) | ✅ applies |"
-            }
-          }
-
-          $Summary -join "`n" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          if ($Failed.Count -gt 0) {
-            throw "Patch check failed for: $($Failed -join ', ')"
-          }
+        run: .\.github\scripts\check-chromium-patches.ps1
 
       - name: Open issue on scheduled failure
         if: failure() && github.event_name == 'schedule'
