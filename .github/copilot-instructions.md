@@ -12,10 +12,12 @@ The integration has four layers:
    branding, the `whister://` scheme and resources, privacy/telemetry changes,
    settings styling, and omnibox/search defaults. These are applied with
    `git apply --3way`.
-2. `branding/common/` contains the new-tab HTML/CSS/JavaScript, extension
-   policy JSON, and image assets. The new-tab resources are registered in
-   Chromium by the resource patches; the image assets are copied over the
-   Chromium theme directory by the build script.
+2. `branding/common/` contains the new-tab HTML/CSS/JavaScript and image
+   assets. The new-tab resources are registered in Chromium by the resource
+   patches; the image assets are copied over the Chromium theme directory by
+   the build script. uBlock Origin is bundled from `third_party/uBlockOrigin`
+   by `prepare_ublock.ps1` and registered as a component extension by
+   `patches/common/whister_ubo.patch`.
 3. `config/stable_args.gn` and `config/beta_args.gn` provide channel-specific
    GN settings. Stable is an official, stripped-symbol build; beta is a
    non-official build with more symbol information and additional de-bloating
@@ -66,7 +68,7 @@ pull requests:
 
 - required files and directories exist;
 - every patch has `diff --git`, `---`, and `+++` headers;
-- the extension policy JSON parses;
+- the bundled uBlock Origin Chromium manifest parses;
 - `update_and_build.ps1` parses without PowerShell syntax errors.
 
 Run equivalent checks locally when possible:
@@ -82,7 +84,7 @@ $errors = $null
 if ($errors.Count -gt 0) { $errors | Format-List; exit 1 }
 
 # JSON check
-Get-Content branding\common\extensions\cjpalhdlnbpafiamejdnhcphjbkeiagm.json -Raw |
+Get-Content third_party\uBlockOrigin\platform\chromium\manifest.json -Raw |
   ConvertFrom-Json | Out-Null
 
 # Check one patch file

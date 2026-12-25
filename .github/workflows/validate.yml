@@ -28,7 +28,9 @@ jobs:
           test -f update_and_build.ps1
           test -f config/stable_args.gn
           test -f config/beta_args.gn
-          test -f branding/common/extensions/cjpalhdlnbpafiamejdnhcphjbkeiagm.json
+          test -f prepare_ublock.ps1
+          test -f patches/common/whister_ubo.patch
+          test -f third_party/uBlockOrigin/platform/chromium/manifest.json
           test -d patches/common
           test -n "$(find patches/common -maxdepth 1 -type f -name '*.patch' -print -quit)"
 
@@ -46,7 +48,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m json.tool branding/common/extensions/cjpalhdlnbpafiamejdnhcphjbkeiagm.json >/dev/null
+          python -m json.tool third_party/uBlockOrigin/platform/chromium/manifest.json >/dev/null
 
       - name: Validate PowerShell syntax
         shell: pwsh
