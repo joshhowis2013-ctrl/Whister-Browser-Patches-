@@ -5,12 +5,43 @@ param (
     [Parameter(Mandatory=$true)]
     [ValidateSet("stable", "beta")]
     [string]$Channel,
-    [switch]$UseStockNewTab
+    [switch]$UseStockNewTab,
+    [string]$RepoRoot
 )
 
 # 1. CONFIGURE DIRECTORIES AND MILESTONE VERSIONS
 $ChromiumSrcDir = "C:\chromium\src"
-$MyRepoDir = "C:\whister-browser"
+if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
+    if (-not [string]::IsNullOrWhiteSpace($env:WHISTER_REPO_ROOT)) {
+        $RepoRoot = $env:WHISTER_REPO_ROOT
+    } else {
+        $RepoRoot = $PSScriptRoot
+    }
+}
+$MyRepoDir = (Resolve-Path -LiteralPath $RepoRoot).Path
+
+# Release builds must use the checked-out commit, not a leftover tree.
+if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_SHA)) {
+    Push-Location $MyRepoDir
+    try {
+        $Head = (git rev-parse HEAD).Trim()
+        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($Head)) {
+            throw "Could not read HEAD in $MyRepoDir."
+        }
+        if ($Head -ne $env:GITHUB_SHA) {
+            throw "Release checkout HEAD $Head does not match GITHUB_SHA $($env:GITHUB_SHA)."
+        }
+        $Dirty = git status --porcelain
+        if ($LASTEXITCODE -ne 0) {
+            throw "Could not check whether $MyRepoDir is clean."
+        }
+        if ($Dirty) {
+            throw "Release checkout is not clean:`n$Dirty"
+        }
+    } finally {
+        Pop-Location
+    }
+}
 
 if ($Channel -eq "stable") {
     $TargetChromiumVersion = "refs/tags/158.0.8127.37"
@@ -148,7 +179,14 @@ if (-not $UseStockNewTab) {
 }
 
 # Copy new Whister source files (settings WebUI) into the tree.
-Copy-Item -Path "$MyRepoDir\overlay\*" -Destination $ChromiumSrcDir -Recurse -Force
+# Visual Studio .vs folders are local IDE state and are not part of the overlay.
+Get-ChildItem -Path "$MyRepoDir\overlay" -Force | ForEach-Object {
+    Copy-Item -Path $_.FullName -Destination $ChromiumSrcDir -Recurse -Force
+}
+$OverlayIdeState = Join-Path $ChromiumSrcDir "chrome\browser\ui\webui\whister\.vs"
+if (Test-Path -LiteralPath $OverlayIdeState) {
+    Remove-Item -LiteralPath $OverlayIdeState -Recurse -Force
+}
 
 # 5. DYNAMICALLY CREATE OUTPUT FOLDER AND INJECT THE ARGS FILE
 Write-Host ">>> Injecting configuration args profile..." -ForegroundColor Cyan

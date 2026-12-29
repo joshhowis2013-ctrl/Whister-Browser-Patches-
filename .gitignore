@@ -2,4 +2,7 @@
 third_party/uBlockOrigin/dist/build/
 updater/**/bin/
 updater/**/obj/
+installer/**/bin/
+installer/**/obj/
+**/.vs/
 *.pem

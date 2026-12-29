@@ -11,5 +11,6 @@ note: just after upstream 1.76.2
 
 Local changes carried on top of upstream:
 - platform/chromium/manifest.json includes the Whister public key that yields component extension ID hoganoibjngfmjnnniladdmgmkkigmaj
+- assets/assets.json and assets/assets.dev.json leave curben-phishing enabled by default. uBlock selects a list on first launch when its assets entry is not marked off. ublock-badware and urlhaus-1 are already enabled by default.
 
 The Chromium build reads dist/version. Submodules used only by the MV3 and publish workflows are not vendored.

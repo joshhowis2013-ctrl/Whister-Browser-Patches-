@@ -15,10 +15,21 @@ defaults:
   run:
     shell: cmd
 
+permissions:
+  contents: read
+
 jobs:
   build-and-publish:
     runs-on: self-hosted
+    environment: release
     steps:
+      - name: Require master
+        shell: powershell
+        run: |
+          if ($env:GITHUB_REF -ne 'refs/heads/master') {
+            throw "Release builds must run from refs/heads/master. Current ref: $env:GITHUB_REF"
+          }
+
       - name: Checkout Whister repository
         uses: actions/checkout@v4
 
