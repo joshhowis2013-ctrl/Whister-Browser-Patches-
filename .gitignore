@@ -1,4 +1,5 @@
 /dist/
+/chromium-src/
 third_party/uBlockOrigin/dist/build/
 updater/**/bin/
 updater/**/obj/
