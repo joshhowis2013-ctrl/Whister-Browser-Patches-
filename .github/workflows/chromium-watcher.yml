@@ -1,0 +1,358 @@
+name: Chromium version watcher
+
+on:
+  schedule:
+    - cron: '0 6 * * 1' # Mondays 06:00 UTC
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Detect versions and print issue bodies without opening issues or PRs
+        type: boolean
+        default: false
+
+concurrency:
+  group: chromium-version-watcher
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  detect:
+    name: Detect Chromium versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      needs_update: ${{ steps.detect.outputs.needs_update }}
+      targets: ${{ steps.detect.outputs.targets }}
+      checks: ${{ steps.detect.outputs.checks }}
+      dry_run: ${{ steps.mode.outputs.dry_run }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Record dry-run mode
+        id: mode
+        env:
+          DISPATCH_DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [ "${DISPATCH_DRY_RUN}" = "true" ]; then
+            echo "dry_run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "dry_run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Detect current and latest Chromium versions
+        id: detect
+        run: python3 .github/scripts/chromium_watcher.py detect --output chromium-watcher-detect.json
+
+      - name: Upload detection results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chromium-watcher-detect
+          path: chromium-watcher-detect.json
+          if-no-files-found: error
+          retention-days: 14
+
+  patch-check:
+    name: Check patches against new Chromium tags
+    needs: detect
+    if: needs.detect.outputs.needs_update == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - name: Disable CRLF conversion
+        shell: pwsh
+        run: git config --global core.autocrlf false
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Apply the full patch series in build order
+        shell: pwsh
+        env:
+          WATCHER_CHECKS: ${{ needs.detect.outputs.checks }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $checks = @($env:WATCHER_CHECKS -split ',' | Where-Object { $_ })
+          if ($checks.Count -eq 0) {
+            throw 'No Chromium targets were provided to the patch check'
+          }
+
+          $python = $null
+          foreach ($candidate in @('python3', 'python')) {
+            $cmd = Get-Command $candidate -ErrorAction SilentlyContinue
+            if ($cmd) { $python = $cmd.Source; break }
+          }
+          if (-not $python) {
+            throw 'Python is required to parse patch-check output'
+          }
+
+          $resultFiles = @()
+          foreach ($check in $checks) {
+            if ($check -notmatch '^(stable|beta)=(\d+\.\d+\.\d+\.\d+)$') {
+              throw "Refusing invalid patch-check target '$check'"
+            }
+            $channel = $Matches[1]
+            $target = $Matches[2]
+            $logPath = Join-Path $PWD "patch-check-$channel-$target.log"
+            $summaryPath = Join-Path $PWD "patch-check-$channel-$target.md"
+            $resultPath = Join-Path $PWD "patch-results-$channel-$target.json"
+            $env:CHROMIUM_REF = $target
+            $env:GITHUB_STEP_SUMMARY = $summaryPath
+
+            $exitCode = 0
+            try {
+              & .\.github\scripts\check-chromium-patches.ps1 *>&1 |
+                Tee-Object -FilePath $logPath
+              if ($LASTEXITCODE -ne 0) { $exitCode = $LASTEXITCODE }
+            } catch {
+              $exitCode = 1
+              $_ | Out-String | Add-Content -LiteralPath $logPath
+              Write-Host $_
+            }
+
+            & $python .github/scripts/chromium_watcher.py parse-patch-log `
+              --ref $target `
+              --channel $channel `
+              --log $logPath `
+              --summary $summaryPath `
+              --exit-code $exitCode `
+              --output $resultPath
+            if ($LASTEXITCODE -ne 0) {
+              throw "Failed to parse patch-check output for $channel @ $target"
+            }
+            $resultFiles += $resultPath
+          }
+
+          & $python .github/scripts/chromium_watcher.py combine-patch-results `
+            --output patch-results.json @resultFiles
+          if ($LASTEXITCODE -ne 0) {
+            throw 'Failed to combine patch-check results'
+          }
+
+      - name: Upload patch-check results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chromium-watcher-patches
+          path: |
+            patch-results.json
+            patch-results-*.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  report:
+    name: Update tracking issues and draft PR
+    needs: [detect, patch-check]
+    if: always() && needs.detect.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download detection results
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: chromium-watcher-detect
+
+      - name: Download patch-check results
+        if: needs.detect.outputs.needs_update == 'true' && needs.patch-check.result != 'skipped'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: chromium-watcher-patches
+        continue-on-error: true
+
+      - name: Detect GitHub App credentials
+        id: app
+        env:
+          APP_ID: ${{ secrets.WHISTER_RELEASES_APP_ID }}
+          APP_KEY: ${{ secrets.WHISTER_RELEASES_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -n "${APP_ID}" ] && [ -n "${APP_KEY}" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "token_source=app" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "token_source=github_token" >> "$GITHUB_OUTPUT"
+            echo "GitHub App secrets WHISTER_RELEASES_APP_ID / WHISTER_RELEASES_PRIVATE_KEY are not set."
+            echo "Falling back to GITHUB_TOKEN. CI will not auto-run on a pull request created with GITHUB_TOKEN."
+          fi
+
+      - name: Create whister-releases GitHub App token
+        id: app-token
+        if: steps.app.outputs.available == 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.WHISTER_RELEASES_APP_ID }}
+          private-key: ${{ secrets.WHISTER_RELEASES_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Open or update tracking issues
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          WHISTER_WATCHER_TOKEN_SOURCE: ${{ steps.app.outputs.token_source }}
+          WHISTER_WATCHER_LOG_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          WHISTER_WATCHER_DRY_RUN: ${{ needs.detect.outputs.dry_run }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          extra=()
+          if [ "${WHISTER_WATCHER_DRY_RUN}" = "true" ]; then
+            extra+=(--dry-run)
+          fi
+          python3 .github/scripts/chromium_watcher.py report \
+            --detection chromium-watcher-detect.json \
+            --patch-results patch-results.json \
+            --log-url "${WHISTER_WATCHER_LOG_URL}" \
+            --repo "${REPO}" \
+            --output watcher-report.json \
+            "${extra[@]}"
+
+      - name: Decide whether a draft PR should be opened
+        id: bump
+        env:
+          WHISTER_WATCHER_DRY_RUN: ${{ needs.detect.outputs.dry_run }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          dry = os.environ.get("WHISTER_WATCHER_DRY_RUN") == "true"
+          detection = json.loads(Path("chromium-watcher-detect.json").read_text(encoding="utf-8"))
+          patch_path = Path("patch-results.json")
+          patches = json.loads(patch_path.read_text(encoding="utf-8")) if patch_path.exists() else {}
+          channels = {}
+          channel_results = patches.get("channels") or {}
+          results = patches.get("results") or {}
+          for plan in detection.get("channels") or []:
+              if not plan.get("newer"):
+                  continue
+              channel = plan["channel"]
+              target = plan["target"]
+              result = channel_results.get(channel) or results.get(target) or {}
+              ok = result.get("ok")
+              if ok is None:
+                  ok = result.get("Ok")
+              if ok:
+                  channels[channel] = target
+          Path("bump-channels.json").write_text(json.dumps(channels) + "\n", encoding="utf-8")
+          should = (not dry) and bool(channels)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+              handle.write(f"needed={'true' if should else 'false'}\n")
+              handle.write("channels=" + ",".join(f"{k}={v}" for k, v in channels.items()) + "\n")
+          print("bump channels:", channels or "none")
+          PY
+
+      - name: Preserve bump inputs
+        if: steps.bump.outputs.needed == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/whister-watcher
+          cp bump-channels.json chromium-watcher-detect.json /tmp/whister-watcher/
+          if [ -f watcher-report.json ]; then
+            cp watcher-report.json /tmp/whister-watcher/
+          fi
+
+      - name: Check out repository with write credentials
+        if: steps.bump.outputs.needed == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.app-token.outputs.token || github.token }}
+          persist-credentials: true
+
+      - name: Restore bump inputs
+        if: steps.bump.outputs.needed == 'true'
+        run: |
+          set -euo pipefail
+          cp /tmp/whister-watcher/bump-channels.json /tmp/whister-watcher/chromium-watcher-detect.json .
+          if [ -f /tmp/whister-watcher/watcher-report.json ]; then
+            cp /tmp/whister-watcher/watcher-report.json .
+          fi
+
+      - name: Create or update the draft version-bump PR
+        if: steps.bump.outputs.needed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          BUMP_CHANNELS: ${{ steps.bump.outputs.channels }}
+          TOKEN_SOURCE: ${{ steps.app.outputs.token_source }}
+          BASE_REF: ${{ github.event.repository.default_branch }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/chromium_watcher.py bump --channels-json bump-channels.json
+
+          branch="chromium-watcher/version-bump"
+          git config user.name "whister-chromium-watcher"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "${branch}"
+          git add update_and_build.ps1
+          if git diff --cached --quiet; then
+            echo "Version pins already match the target; nothing to commit."
+          else
+            git commit -m "Bump Chromium version pins"
+          fi
+          git push --force-with-lease origin "HEAD:refs/heads/${branch}"
+
+          issue_links="$(python3 - <<'PY'
+          import json
+          from pathlib import Path
+          detection = json.loads(Path("chromium-watcher-detect.json").read_text(encoding="utf-8-sig"))
+          report_path = Path("watcher-report.json")
+          report = json.loads(report_path.read_text(encoding="utf-8-sig")) if report_path.exists() else {}
+          lines = ["Tracking targets: " + ", ".join(detection.get("targets") or [])]
+          for target, info in (report.get("issues") or {}).items():
+              url = info.get("url") if isinstance(info, dict) else info
+              number = info.get("number") if isinstance(info, dict) else None
+              if number:
+                  lines.append(f"Tracking issue for {target}: #{number} {url}")
+              elif url:
+                  lines.append(f"Tracking issue for {target}: {url}")
+          print("\n".join(lines))
+          PY
+          )"
+
+          body_file="$(mktemp)"
+          {
+            echo "Automated draft PR from the Chromium version watcher."
+            echo
+            echo "This change only updates the Chromium version pins in \`update_and_build.ps1\`."
+            echo
+            echo "${issue_links}"
+            echo
+            echo "Updated channels: ${BUMP_CHANNELS}"
+            if [ "${TOKEN_SOURCE}" = "github_token" ]; then
+              echo
+              echo "Note: this PR was created with GITHUB_TOKEN, so CI will not auto-run. Re-run checks from the Actions tab or configure the whister-releases GitHub App."
+            fi
+          } > "${body_file}"
+
+          existing="$(gh pr list --repo "${REPO}" --head "${branch}" --state open --json number,url --jq '.[0].url // empty')"
+          if [ -n "${existing}" ]; then
+            gh pr edit "${existing}" --title "Bump Chromium version pins" --body-file "${body_file}"
+            echo "Updated draft PR ${existing}"
+          else
+            gh pr create --repo "${REPO}" --draft --base "${BASE_REF}" --head "${branch}" \
+              --title "Bump Chromium version pins" --body-file "${body_file}"
+          fi
