@@ -1,4 +1,5 @@
-dist/
+/dist/
+third_party/uBlockOrigin/dist/build/
 updater/**/bin/
 updater/**/obj/
 *.pem

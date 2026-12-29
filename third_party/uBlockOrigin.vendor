@@ -1,0 +1,15 @@
+upstream: https://github.com/gorhill/uBlock
+version: 1.78.2
+tag: 1.78.2
+commit: 6e0acf8de00de87d8982f14ae58a4fdcab258b19
+released: 2026-12-23
+
+Previous vendored base:
+commit: 1f450391f26f6457471d5406bbeddb65537e4a20
+date: 2026-11-13
+note: just after upstream 1.76.2
+
+Local changes carried on top of upstream:
+- platform/chromium/manifest.json includes the Whister public key that yields component extension ID hoganoibjngfmjnnniladdmgmkkigmaj
+
+The Chromium build reads dist/version. Submodules used only by the MV3 and publish workflows are not vendored.
