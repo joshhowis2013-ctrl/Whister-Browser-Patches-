@@ -20,6 +20,16 @@ if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
 }
 $MyRepoDir = (Resolve-Path -LiteralPath $RepoRoot).Path
 
+function Assert-LastExitCode {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Action
+    )
+    if ($LASTEXITCODE -ne 0) {
+        throw "$Action failed with exit code $LASTEXITCODE."
+    }
+}
+
 # Release builds must use the checked-out commit, not a leftover tree.
 if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_SHA)) {
     Push-Location $MyRepoDir
@@ -70,8 +80,11 @@ git clean -fd
 # 3. SWAP CORE ENGINE HEAD TAG
 Write-Host ">>> Switching engine branch to $TargetChromiumVersion..." -ForegroundColor Cyan
 git fetch origin "$TargetChromiumVersion`:$TargetChromiumVersion" --no-tags
+Assert-LastExitCode "git fetch of $TargetChromiumVersion"
 git checkout $TargetChromiumVersion
+Assert-LastExitCode "git checkout of $TargetChromiumVersion"
 gclient sync --with_branch_heads --with_tags --jobs=4 --force --no-history
+Assert-LastExitCode "gclient sync"
 
 
 # 4. APPLY LAYERED PATCH MODULES
@@ -220,8 +233,10 @@ $UBlockBuildScript = Join-Path $MyRepoDir "prepare_ublock.ps1"
 # 6. GENERATE BUILD TARGET ARCHITECTURE FILES AND COMPILE
 Write-Host ">>> Running GN Build File Generator..." -ForegroundColor Cyan
 cmd /c "gn gen $BuildOutPath"
+Assert-LastExitCode "gn gen $BuildOutPath"
 
 Write-Host ">>> Launching Autoninja compiler..." -ForegroundColor Cyan
 cmd /c "autoninja -C $BuildOutPath mini_installer"
+Assert-LastExitCode "autoninja -C $BuildOutPath mini_installer"
 
 Write-Host ">>> Compilation finished! Check $BuildOutPath\mini_installer.exe" -ForegroundColor Green
