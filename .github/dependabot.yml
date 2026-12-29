@@ -15,7 +15,5 @@ updates:
     schedule:
       interval: weekly
 
-  - package-ecosystem: npm
-    directory: /third_party/uBlockOrigin
-    schedule:
-      interval: weekly
+# third_party/uBlockOrigin is a vendored upstream tree. It is updated by
+# re-vendoring, so Dependabot should not bump its npm dev tooling.
