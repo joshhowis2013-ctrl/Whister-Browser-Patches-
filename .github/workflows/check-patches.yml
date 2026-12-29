@@ -37,7 +37,7 @@ jobs:
         run: git config --global core.autocrlf false
 
       - name: Checkout Whister repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Check Whister patches against Chromium
         shell: pwsh
