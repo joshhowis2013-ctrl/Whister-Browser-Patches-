@@ -82,12 +82,30 @@ if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($Sha)) {
 Write-GitHubEnv -Name 'CHROMIUM_SHA' -Value $Sha
 Write-Host "Checked out Chromium $Ref at $Sha"
 
-$EnabledPatches = @(Get-ChildItem -Path $PatchDir -Filter '*.patch' | Sort-Object Name |
-    Where-Object { $Deferred -notcontains $_.Name } |
-    ForEach-Object {
-        $resolved = Get-WhisterPatchPath -RepoRoot $RepoRoot -PatchName $_.Name -ChromiumRef $Ref
-        Get-Item -LiteralPath $resolved
-    })
+# Same order as update_and_build.ps1. Later patches see files already changed
+# by earlier ones, so a duplicate hunk fails here instead of only in the build.
+$EnabledPatchNames = @(
+    'custom_omnibox_placeholder.patch',
+    'degoogle_missing_api_keys_infobar.patch',
+    'degoogle_settings_interface.patch',
+    'theme_native_top_bar.patch',
+    'inject_whister_theme.patch',
+    'theme_stock_settings.patch',
+    'degoogle_stock_settings.patch',
+    'whister_customize_chrome.patch',
+    'whister_settings_page.patch',
+    'whister_new_tab.patch',
+    'whister_url_scheme.patch',
+    'whister_ubo.patch'
+)
+$EnabledPatches = @(foreach ($patchName in $EnabledPatchNames) {
+    if ($Deferred -contains $patchName) { continue }
+    $resolved = Get-WhisterPatchPath -RepoRoot $RepoRoot -PatchName $patchName -ChromiumRef $Ref
+    if (-not (Test-Path -LiteralPath $resolved)) {
+        throw "Required patch is missing: $resolved"
+    }
+    Get-Item -LiteralPath $resolved
+})
 
 $SparsePaths = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 $RequiredFiles = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -146,35 +164,36 @@ $Summary = @(
     '|---|---|'
 )
 
-foreach ($patch in (Get-ChildItem -Path $PatchDir -Filter '*.patch' | Sort-Object Name)) {
-    if ($Deferred -contains $patch.Name) {
-        Write-Host "Skipping deferred patch: $($patch.Name)"
-        $Summary += "| $($patch.Name) | skipped (deferred) |"
-        continue
-    }
-
-    $resolvedPath = Get-WhisterPatchPath -RepoRoot $RepoRoot -PatchName $patch.Name -ChromiumRef $Ref
+foreach ($patch in $EnabledPatches) {
+    $resolvedPath = $patch.FullName
     $resolvedRelative = $resolvedPath.Substring($RepoRoot.Length).TrimStart('\', '/') -replace '\\', '/'
-    Write-Host "Checking $($patch.Name) from $resolvedRelative..."
+    Write-Host "Applying $($patch.Name) from $resolvedRelative..."
     $normalizedPath = Join-Path $TempPatchDir $patch.Name
     $normalizedText = Get-NormalizedPatchText -Path $resolvedPath
     [System.IO.File]::WriteAllText($normalizedPath, $normalizedText, $Utf8NoBom)
 
     # Match update_and_build.ps1: these patches use zero-context hunks and
     # inaccurate line counts, and some were saved with CRLF endings.
-    $out = git apply --check --verbose --ignore-whitespace --unidiff-zero --recount --ignore-space-change $normalizedPath 2>&1 | Out-String
+    # Apply for real so the next patch sees this patch's changes.
+    $out = git apply --verbose --ignore-whitespace --unidiff-zero --recount --ignore-space-change $normalizedPath 2>&1 | Out-String
     if ($LASTEXITCODE -ne 0) {
         $first = ($out -split "`n" | Where-Object { $_ -match '^error:' } | Select-Object -First 1)
-        if ($first) { $first = $first.Trim() } else { $first = 'git apply --check failed' }
-        Write-Host "::error file=$resolvedRelative,title=Patch no longer applies::$first"
+        if ($first) { $first = $first.Trim() } else { $first = 'git apply failed' }
+        Write-Host "::error file=$resolvedRelative,title=Patch series no longer applies::$first"
         Write-Host "::group::$($patch.Name) - full git output"
         Write-Host $out
         Write-Host "::endgroup::"
         $Failed += $patch.Name
         $Summary += "| $($patch.Name) | ❌ $($first -replace '\|','\|') |"
+        break
     } else {
-        $Summary += "| $($patch.Name) | ✅ applies |"
+        $Summary += "| $($patch.Name) | ✅ applied in series |"
     }
+}
+
+foreach ($deferredName in $Deferred) {
+    Write-Host "Skipping deferred patch: $deferredName"
+    $Summary += "| $deferredName | skipped (deferred) |"
 }
 
 Write-StepSummary -Text ($Summary -join "`n")

@@ -6,7 +6,11 @@ param (
     [ValidateSet("stable", "beta")]
     [string]$Channel,
     [switch]$UseStockNewTab,
-    [string]$RepoRoot
+    [string]$RepoRoot,
+    [switch]$Release,
+    [string]$ReleaseVersion,
+    [switch]$Draft,
+    [switch]$Prerelease
 )
 
 # 1. CONFIGURE DIRECTORIES AND MILESTONE VERSIONS
@@ -240,3 +244,18 @@ cmd /c "autoninja -C $BuildOutPath mini_installer"
 Assert-LastExitCode "autoninja -C $BuildOutPath mini_installer"
 
 Write-Host ">>> Compilation finished! Check $BuildOutPath\mini_installer.exe" -ForegroundColor Green
+
+if ($Release) {
+    if ([string]::IsNullOrWhiteSpace($ReleaseVersion)) {
+        throw "-Release requires -ReleaseVersion, for example 160.0.8171.2."
+    }
+    $publishArgs = @{
+        Version = $ReleaseVersion
+        Channel = $Channel
+        BuildDir = (Join-Path $ChromiumSrcDir $BuildOutPath)
+        RepoRoot = $MyRepoDir
+    }
+    if ($Draft) { $publishArgs.Draft = $true }
+    if ($Prerelease) { $publishArgs.Prerelease = $true }
+    & (Join-Path $MyRepoDir "scripts\Publish-WhisterRelease.ps1") @publishArgs
+}
