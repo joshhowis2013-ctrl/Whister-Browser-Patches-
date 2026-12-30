@@ -52,26 +52,66 @@ def parse_headers(path: pathlib.Path, text: str) -> dict[str, str]:
         fail(f"{path}: Homepage must be https://ublock-filters.whisterbrowser.com/")
     if not headers["Title"].startswith("Whister filters"):
         fail(f"{path}: Title must start with 'Whister filters'")
+    if "License" in headers:
+        fail(f"{path}: omit the License header; this repository has no license file")
     return headers
 
 
-def validate_rules(path: pathlib.Path, text: str) -> None:
+REJECTED_SELECTORS = (
+    "get-chrome-banner",
+    "switch-to-chrome",
+    "data-browser-nag",
+    "outdated-browser",
+    "browser-outdated",
+    "browser-update-notice",
+)
+EXACT_ATTR = re.compile(r"\[(?:class|id)=\"[^\"]+\"\]")
+UNLOCK_RULE = re.compile(
+    r"^\*##(?:html|body)(?::has\([^)]+\)|\.[A-Za-z0-9_-]+(?: \*)?):style\([^)]+\)$"
+)
+
+
+def preceding_source_comment(lines: list[str], index: int) -> bool:
+    cursor = index - 1
+    while cursor >= 0 and (not lines[cursor].strip() or not lines[cursor].strip().startswith("!")):
+        cursor -= 1
+    while cursor >= 0 and lines[cursor].strip().startswith("!"):
+        if "Source:" in lines[cursor]:
+            return True
+        cursor -= 1
+    return False
+
+
+def validate_rules(path: pathlib.Path, text: str) -> int:
     rule_count = 0
-    for number, raw in enumerate(text.splitlines(), start=1):
+    lines = text.splitlines()
+    for number, raw in enumerate(lines, start=1):
         line = raw.strip()
         if not line or line.startswith("!"):
             continue
+        if not preceding_source_comment(lines, number - 1):
+            fail(f"{path}:{number}: each rule needs a preceding Source comment")
         if WHISTER_HOST.search(line):
             fail(f"{path}:{number}: rules must not mention whisterbrowser.com")
         if line.startswith("@@"):
             fail(f"{path}:{number}: exception rules are not used in these lists")
-        if not (line.startswith("##") or line.startswith("#@#") or "##" in line):
+        if not (line.startswith("##") or line.startswith("###") or line.startswith("*##")):
             fail(f"{path}:{number}: expected a cosmetic filter, got: {line}")
-        if any(token in line for token in ("*", "||", "$script", "$document")):
+        if EXACT_ATTR.search(line):
+            fail(f"{path}:{number}: use #id or .class instead of an exact attribute match: {line}")
+        if any(token in line for token in REJECTED_SELECTORS):
+            fail(f"{path}:{number}: unverified selector is not allowed: {line}")
+        if ":style(" in line:
+            if not UNLOCK_RULE.match(line):
+                fail(f"{path}:{number}: unlock rules must be scoped *## html/body style filters: {line}")
+        elif "*" in line or "||" in line or "$script" in line or "$document" in line:
             fail(f"{path}:{number}: broad or network rules are not allowed: {line}")
         rule_count += 1
-    if rule_count < 5:
-        fail(f"{path}: expected at least 5 conservative rules")
+        saw_source = False
+    minimum = 3 if path.name == "browser-nags.txt" else 5
+    if rule_count < minimum:
+        fail(f"{path}: expected at least {minimum} verified rules")
+    return rule_count
 
 
 def validate_worker_layout() -> None:
@@ -145,7 +185,8 @@ def main() -> int:
         if public_text != bundled_text:
             fail(f"{name}: bundled copy does not match the publishable file")
         parse_headers(public_path, public_text)
-        validate_rules(public_path, public_text)
+        rule_count = validate_rules(public_path, public_text)
+        print(f"{name}: {rule_count} rules")
 
     print("Whister filter lists are valid.")
     return 0

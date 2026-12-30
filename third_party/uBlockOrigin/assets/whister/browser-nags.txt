@@ -1,23 +1,21 @@
 ! Title: Whister filters – Browser nags
-! Description: Conservative filters for outdated-browser and switch-browser nags.
+! Description: Conservative filters for outdated-browser nags.
 ! Expires: 2 days
-! Version: 2026123001
+! Version: 2026123002
 ! Homepage: https://ublock-filters.whisterbrowser.com/
-! License: https://github.com/joshhowis2013-ctrl/Whister-Browser-Patches-
 !
-! Original Whister list. Rules use distinctive IDs from common nag widgets
-! and do not hide ordinary download pages or site navigation.
+! Original Whister list. Each rule targets a nag widget whose markup was
+! confirmed in that widget's source.
 
-! browser-update.org overlay
-##div[id="buorg"]
-##div[class="buorg"]
+! browser-update.org
+! Source: https://github.com/browser-update/browser-update/blob/master/update.npm.full.js
+! The notification script sets both div.id and div.className to "buorg".
+###buorg
+##.buorg
 
-! Common outdated-browser containers
-##div[id="outdated-browser"]
-##div[id="browser-outdated"]
-##div[id="browser-update-notice"]
-
-! Explicit switch-browser prompts
-##div[id="get-chrome-banner"]
-##div[id="switch-to-chrome"]
-##div[data-browser-nag="chrome"]
+! Outdated Browser
+! Source: https://github.com/outdatedbrowser/outdated-browser
+! The plugin requires <div id="outdated"> and reads it with
+! document.getElementById("outdated"). The current script does not lock
+! page scrolling.
+###outdated

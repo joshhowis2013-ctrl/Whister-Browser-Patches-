@@ -1,48 +1,96 @@
 ! Title: Whister filters – Cookie notices
 ! Description: Conservative cosmetic filters for common cookie and consent dialogs.
 ! Expires: 2 days
-! Version: 2026123001
+! Version: 2026123002
 ! Homepage: https://ublock-filters.whisterbrowser.com/
-! License: https://github.com/joshhowis2013-ctrl/Whister-Browser-Patches-
 !
-! Original Whister list. Rules target distinctive consent-manager containers
-! and avoid generic class names that often match page content.
+! Original Whister list. Each rule uses a vendor id or class confirmed in
+! that vendor's markup or script. Exact [class="..."] matches are avoided
+! because consent widgets add extra classes. Where a vendor locks scrolling
+! or clicks, a scoped unlock rule follows the hide rule.
 
 ! OneTrust
-##div[id="onetrust-banner-sdk"]
-##div[id="onetrust-consent-sdk"]
+! Source: https://cdn.cookielaw.org/scripttemplates/202401.1.0/otBannerSdk.js
+! The SDK renders #onetrust-consent-sdk and #onetrust-banner-sdk. While the
+! preference center is open it sets overflow:hidden on body and html, and
+! banner pushdown sets body position and top.
+###onetrust-consent-sdk
+###onetrust-banner-sdk
+*##html:has(#onetrust-consent-sdk):style(overflow: visible !important;)
+*##body:has(#onetrust-consent-sdk):style(overflow: visible !important; position: static !important; top: auto !important;)
 
 ! Cookiebot
-##div[id="CybotCookiebotDialog"]
-##div[id="CybotCookiebotDialogBodyUnderlay"]
+! Source: Cookiebot support documents #CybotCookiebotDialog.
+! https://support.cookiebot.com/hc/en-us/articles/360003922714
+! Cookiebot's dialog script creates #CybotCookiebotDialogBodyUnderlay for the
+! overlay template and sets document.body.style.overflow to hidden while that
+! underlay is shown.
+###CybotCookiebotDialog
+###CybotCookiebotDialogBodyUnderlay
+*##body:has(#CybotCookiebotDialogBodyUnderlay):style(overflow: visible !important;)
 
-! Cookie Consent (Osano cookieconsent)
-##div[class="cc-window"][aria-label="cookieconsent"]
+! Cookie Consent
+! Source: cookieconsent 3.1.1 default window markup is
+! class="cc-window {{classes}}" with aria-label="cookieconsent".
+! https://cdn.jsdelivr.net/npm/cookieconsent@3.1.1/build/cookieconsent.min.js
+##.cc-window[aria-label="cookieconsent"]
 
 ! Cookie Law Info
-##div[id="cookie-law-info-bar"]
-##div[id="cookie-law-info-again"]
+! Source: plugin defaults notify_div_id #cookie-law-info-bar and
+! showagain_div_id #cookie-law-info-again.
+! https://plugins.trac.wordpress.org/browser/cookie-law-info/
+###cookie-law-info-bar
+###cookie-law-info-again
 
 ! Quantcast Choice
-##div[class="qc-cmp2-container"]
+! Source: https://cmp.inmobi.com/tcfv2/cmp2.js creates a div whose id and
+! class are both qc-cmp2-container.
+###qc-cmp2-container
 
 ! TrustArc
-##div[id="truste-consent-track"]
+! Source: TrustArc Cookie Consent Manager implementation guide documents
+! #truste-consent-track as the banner container and .trustarc-background as
+! the overlay container.
+! https://consent.trustarc.com/asset/TrustArc_Cookie_Consent_Manager_Implementation_Guide.pdf
+###truste-consent-track
+##.trustarc-background
 
 ! Didomi
-##div[id="didomi-host"]
+! Source: Didomi SDK creates div#didomi-host and adds class didomi-host.
+! https://developers.didomi.io/cmp/web-sdk/getting-started
+! https://sdk.privacy-center.org/sdk/3583c40a330ab7e604395ca50fee8f1b7fb9603e/modern/sdk.3583c40a330ab7e604395ca50fee8f1b7fb9603e.js
+###didomi-host
 
 ! Complianz
-##div[id="cmplz-cookiebanner-container"]
+! Source: cookiebanner/templates/cookiebanner.php uses class cmplz-cookiebanner.
+! cookiebanner/js/complianz.js looks up #cmplz-cookiebanner-container.
+! Soft cookie wall adds body.cmplz-banner-active, and cookiebanner.less sets
+! pointer-events:none and user-select:none on the rest of the page.
+! https://github.com/complianz/complianz-gdpr
+##.cmplz-cookiebanner
+###cmplz-cookiebanner-container
+*##body.cmplz-banner-active *:style(pointer-events: auto !important; user-select: auto !important;)
 
 ! CookieYes
-##div[class="cky-consent-container"]
+! Source: live CookieYes banners use class cky-consent-container together with
+! position classes such as cky-box-bottom-left, plus a sibling .cky-overlay.
+##.cky-consent-container
+##.cky-overlay
 
 ! Osano
-##div[class="osano-cm-window"]
+! Source: Osano documents .osano-cm-window as the main CMP window, and live
+! markup renders <div class="osano-cm-window">.
+! https://docs.osano.com/en-US/osano/article/aelZSY5t-css-for-customizing-styling-osano-cookie-consent
+##.osano-cm-window
 
 ! iubenda
-##div[id="iubenda-cs-banner"]
+! Source: iubenda documents the banner as div#iubenda-cs-banner. The optional
+! overlay is drawn on that banner, and iubenda does not lock page scrolling
+! by default.
+! https://www.iubenda.com/en/help/166100-how-to-hide-the-iubenda-banner-on-specific-pages/
+###iubenda-cs-banner
 
 ! Google Funding Choices
-##div[class="fc-consent-root"]
+! Source: a live page loading fundingchoicesmessages.google.com rendered
+! <div class="fc-ccpa-root">.
+##.fc-ccpa-root
