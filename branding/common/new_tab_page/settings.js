@@ -258,6 +258,10 @@ function showStep(index) {
     progress.setAttribute('aria-valuenow', String(currentStep + 1));
     progress.setAttribute('aria-valuetext', `Step ${currentStep + 1} of ${steps.length}`);
   }
+  const count = document.getElementById('setup-count');
+  if (count) {
+    count.textContent = `${currentStep + 1} of ${steps.length}`;
+  }
 }
 
 if (steps.length) {

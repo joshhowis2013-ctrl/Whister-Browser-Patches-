@@ -440,3 +440,165 @@ html[data-theme="light"] .whister-btn-primary.loading::after {
 @keyframes whister-spin {
   to { transform: rotate(360deg); }
 }
+
+/* Setup redesign. Scoped to .setup so the settings page is unchanged. */
+.setup {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 32px 20px;
+  background:
+    radial-gradient(720px 420px at 50% 0%, rgba(37, 99, 235, .18), transparent 68%),
+    #0d0e15;
+  animation: none;
+}
+.setup main {
+  width: min(560px, 100%);
+  max-width: none;
+  margin: 0;
+  padding: 28px 28px 24px;
+  border: 1px solid #23263a;
+  border-radius: 20px;
+  background: rgba(18, 20, 32, .92);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .28);
+}
+.setup-top {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.setup .setup-kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: #e2e8f0;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+}
+.setup .setup-kicker .mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.setup-count {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.setup .dots {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin: 0 0 28px;
+}
+.setup .dots span {
+  width: auto;
+  height: 3px;
+  border-radius: 999px;
+  background: #2a2d3f;
+  box-shadow: none;
+  transform: none;
+}
+.setup .dots span.on { background: #3b82f6; box-shadow: none; }
+.setup .dots span.active { background: #93c5fd; transform: none; }
+.setup .hero,
+.setup .finish { text-align: left; }
+.setup .eyebrow {
+  margin: 0 0 8px;
+  color: #93c5fd;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: .08em;
+}
+.setup h1 {
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: -.03em;
+}
+.setup h1:focus { outline: none; }
+.setup h1:focus-visible { outline: 2px solid #93c5fd; outline-offset: 4px; border-radius: 4px; }
+.setup .lead {
+  margin: 10px 0 0;
+  color: #a8b3c7;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.setup .panel { margin-top: 20px; }
+.setup .setup-action-panel {
+  align-items: center;
+  padding: 16px 18px;
+}
+.setup .row { cursor: default; }
+.setup .actions {
+  justify-content: space-between;
+  margin-top: 24px;
+}
+.setup .hero .actions { justify-content: flex-end; }
+.setup .finish .actions { justify-content: space-between; }
+.setup .ghost,
+.setup .primary,
+.setup .secondary-link {
+  min-height: 42px;
+  border-radius: 12px;
+  font-weight: 600;
+}
+.setup .ghost { padding: 10px 16px; }
+.setup .primary {
+  margin: 0;
+  padding: 10px 18px;
+  background: #2563eb;
+}
+.setup .primary:hover,
+.setup .ghost:hover,
+.setup .secondary-link:hover { transform: none; box-shadow: none; }
+.setup .secondary-link {
+  padding: 9px 14px;
+  border-radius: 12px;
+}
+.setup-action-panel button.secondary-link { border-radius: 12px; }
+#ublock-filter-status { min-height: 0; }
+.setup .step:not([hidden]) { animation: setup-step-in .28s ease both; }
+.setup .step:not([hidden]) .lead,
+.setup .step:not([hidden]) .panel,
+.setup .step:not([hidden]) .actions { animation: none; }
+
+html[data-theme="light"] .setup {
+  background:
+    radial-gradient(720px 420px at 50% 0%, rgba(37, 99, 235, .10), transparent 68%),
+    #f3f5fb;
+}
+html[data-theme="light"] .setup main {
+  border-color: #d8dce8;
+  background: #fff;
+  box-shadow: 0 18px 40px rgba(32, 37, 54, .08);
+}
+html[data-theme="light"] .setup .setup-kicker { color: #202536; }
+html[data-theme="light"] .setup-count,
+html[data-theme="light"] .setup .lead { color: #596277; }
+html[data-theme="light"] .setup .dots span { background: #e1e5f0; }
+html[data-theme="light"] .setup .dots span.on { background: #2563eb; }
+html[data-theme="light"] .setup .dots span.active { background: #1d4ed8; }
+html[data-theme="light"] .setup .eyebrow { color: #1d4ed8; }
+
+@media (max-width: 720px) {
+  .setup { padding: 16px 12px; place-items: stretch; }
+  .setup main { width: 100%; padding: 20px 16px 16px; border-radius: 16px; }
+  .setup h1 { font-size: 24px; }
+  .setup .setup-action-panel { align-items: stretch; }
+  .setup .actions { gap: 10px; }
+  .setup .actions .ghost,
+  .setup .actions .primary { flex: 1 1 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup .step:not([hidden]) { animation: none; }
+}

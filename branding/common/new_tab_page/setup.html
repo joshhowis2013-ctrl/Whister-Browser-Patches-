@@ -8,82 +8,76 @@
 </head>
 <body class="setup">
   <main aria-labelledby="setup-title">
-    <p class="setup-kicker"><span class="setup-pulse" aria-hidden="true"></span>Whister setup</p>
+    <div class="setup-top">
+      <p class="setup-kicker"><span class="mark" aria-hidden="true">W</span>Whister</p>
+      <p class="setup-count" id="setup-count">1 of 6</p>
+    </div>
     <div class="dots" aria-label="Setup progress">
       <span aria-label="Welcome"></span><span aria-label="Default browser"></span><span aria-label="Search engine"></span><span aria-label="Import"></span><span aria-label="Filter lists"></span><span aria-label="Finish"></span>
     </div>
 
     <section class="step hero">
-      <div class="setup-orbit" aria-hidden="true"><span class="mark big">W</span></div>
-      <p class="eyebrow">A better first tab</p>
+      <p class="eyebrow">Welcome</p>
       <h1 id="setup-title" tabindex="-1">Welcome to Whister</h1>
-      <p class="lead">A few choices and you are ready to browse. Every choice is available later in Settings.</p>
-      <div class="actions"><button class="primary" type="button" data-next>Get started <span aria-hidden="true">→</span></button></div>
+      <p class="lead">A few choices, then you can start browsing. You can change them later in Settings.</p>
+      <div class="actions"><button class="primary" type="button" data-next>Get started</button></div>
     </section>
 
     <section class="step" hidden>
-      <p class="eyebrow">01 / Default browser</p>
+      <p class="eyebrow">Default browser</p>
       <h1 tabindex="-1">Make Whister your default?</h1>
-      <p class="lead">Set Whister as the browser Windows uses for web links. This opens the browser’s real Default browser setting in a new tab.</p>
+      <p class="lead">This opens the Default browser setting. Windows may ask you to confirm.</p>
       <div class="panel setup-panel setup-action-panel">
-        <span><b>Default browser</b><small>Windows may ask you to confirm the change.</small></span>
-        <a class="secondary-link" href="whister://settings/defaultBrowser" target="_blank">Open Default browser settings <span aria-hidden="true">↗</span></a>
+        <span><b>Default browser</b><small>Optional. You can do this later.</small></span>
+        <a class="secondary-link" href="whister://settings/defaultBrowser" target="_blank">Open settings</a>
       </div>
-      <div class="actions"><button class="ghost" type="button" data-back>Back</button><button class="primary" type="button" data-next>I’ll do this later <span aria-hidden="true">→</span></button></div>
+      <div class="actions"><button class="ghost" type="button" data-back>Back</button><button class="primary" type="button" data-next>Continue</button></div>
     </section>
 
     <section class="step" hidden>
-      <p class="eyebrow">02 / Search</p>
-      <h1 tabindex="-1">Choose your search engine</h1>
-      <p class="lead">This becomes the search provider used from Whister’s address bar.</p>
+      <p class="eyebrow">Search</p>
+      <h1 tabindex="-1">Choose a search engine</h1>
+      <p class="lead">Used when you search from the address bar.</p>
       <div class="panel setup-panel">
-        <label class="row"><span><b>Search engine</b><small>Only search engines available in this profile are shown.</small></span>
+        <label class="row"><span><b>Search engine</b><small>Engines available in this profile</small></span>
           <select class="engine" aria-label="Search engine"></select></label>
       </div>
-      <div class="actions"><button class="ghost" type="button" data-back>Back</button><button class="primary" type="button" data-next>Continue <span aria-hidden="true">→</span></button></div>
+      <div class="actions"><button class="ghost" type="button" data-back>Back</button><button class="primary" type="button" data-next>Continue</button></div>
     </section>
 
     <section class="step" hidden>
-      <p class="eyebrow">03 / Bring your things</p>
+      <p class="eyebrow">Import</p>
       <h1 tabindex="-1">Import bookmarks and settings</h1>
-      <p class="lead">Bring over available bookmarks, history, passwords, search engines, and autofill data from another browser.</p>
+      <p class="lead">Opens the Import page. Nothing is imported until you confirm there.</p>
       <div class="panel setup-panel setup-action-panel">
-        <span><b>Import browser data</b><small>The import page shows the browsers and data types detected on this device.</small></span>
-        <a class="secondary-link" href="whister://settings/importData" target="_blank">Open Import settings <span aria-hidden="true">↗</span></a>
+        <span><b>Import browser data</b><small>Bookmarks, history, passwords, and more</small></span>
+        <a class="secondary-link" href="whister://settings/importData" target="_blank">Open Import</a>
       </div>
-      <p class="setup-note">Nothing is imported until you choose data and confirm it on the Import page.</p>
-      <div class="actions"><button class="ghost" type="button" data-back>Back</button><button class="primary" type="button" data-next>Continue <span aria-hidden="true">→</span></button></div>
+      <div class="actions"><button class="ghost" type="button" data-back>Back</button><button class="primary" type="button" data-next>Continue</button></div>
     </section>
 
     <section class="step" hidden>
-      <p class="eyebrow">04 / Filter lists</p>
-      <h1 tabindex="-1">Update uBlock Origin filter lists</h1>
-      <p class="lead">Download the latest uBlock Origin lists, including cookie-notice blocking and Whister’s own lists. You can skip this and continue if you are offline.</p>
+      <p class="eyebrow">Filter lists</p>
+      <h1 tabindex="-1">Update filter lists</h1>
+      <p class="lead">Download the latest lists, or continue if you are offline.</p>
       <div class="panel setup-panel setup-action-panel">
         <span>
-          <b>Latest filter lists</b>
-          <small id="ublock-filter-status" aria-live="polite">uBlock Origin can fetch current lists from its usual sources over HTTPS.</small>
+          <b>uBlock Origin lists</b>
+          <small id="ublock-filter-status" aria-live="polite">Not downloaded yet.</small>
         </span>
-        <button id="ublock-filter-update" class="secondary-link" type="button">Download latest lists</button>
+        <button id="ublock-filter-update" class="secondary-link" type="button">Download</button>
       </div>
-      <p class="setup-note">This uses uBlock Origin’s own updater. A failed download will not stop setup.</p>
       <div class="actions">
         <button class="ghost" type="button" data-back>Back</button>
-        <button class="ghost" type="button" data-next>Skip for now</button>
-        <button class="primary" type="button" data-next>Continue <span aria-hidden="true">→</span></button>
+        <button class="primary" type="button" data-next>Continue</button>
       </div>
     </section>
 
     <section class="step finish" hidden>
-      <div class="finish-mark" aria-hidden="true">✓</div>
-      <p class="eyebrow">05 / Ready</p>
+      <p class="eyebrow">Ready</p>
       <h1 tabindex="-1">You’re ready to browse</h1>
-      <p class="lead">Whister is set up. You can revisit these choices at any time from Settings.</p>
-      <div class="finish-summary panel" aria-label="Setup complete">
-        <span class="summary-dot" aria-hidden="true"></span>
-        <span>Setup choices are saved to this browser profile.</span>
-      </div>
-      <div class="actions"><button class="ghost" type="button" data-back>Back</button><button id="finish" class="primary" type="button">Start browsing <span aria-hidden="true">→</span></button></div>
+      <p class="lead">You can change these choices later in Settings.</p>
+      <div class="actions"><button class="ghost" type="button" data-back>Back</button><button id="finish" class="primary" type="button">Start browsing</button></div>
     </section>
   </main>
   <script src="settings.js"></script>
