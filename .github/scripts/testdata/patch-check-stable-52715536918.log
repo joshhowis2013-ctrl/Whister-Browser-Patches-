@@ -1,0 +1,18 @@
+Checked out Chromium 160.0.8195.45 at c939902b6dafdbe4085a31c5703569f2efd56588
+Applying custom_omnibox_placeholder.patch from patches/common/custom_omnibox_placeholder.patch...
+Applying degoogle_missing_api_keys_infobar.patch from patches/common/degoogle_missing_api_keys_infobar.patch...
+error: patch failed: chrome/browser/ui/startup/infobar_utils.cc:250
+error: chrome/browser/ui/startup/infobar_utils.cc: patch does not apply
+Skipping deferred patch: disable_telemetry.patch
+Skipping deferred patch: register_whister_factory.patch
+Skipping deferred patch: register_whister_resources.patch
+Skipping deferred patch: register_whister_scheme.patch
+Skipping deferred patch: whister_blocker_ui.patch
+Skipping deferred patch: whister_domain_blocker.patch
+Skipping deferred patch: whister_url_constants.patch
+Patch check failed for: degoogle_missing_api_keys_infobar.patch
+Exception: D:\a\Whister-Browser-Patches-\Whister-Browser-Patches-\.github\scripts\check-chromium-patches.ps1:208
+Line |
+ 208 |      throw "Patch check failed for: $($Failed -join ', ')"
+     |      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | Patch check failed for: degoogle_missing_api_keys_infobar.patch

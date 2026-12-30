@@ -156,6 +156,10 @@ New-Item -ItemType Directory -Path $TempPatchDir | Out-Null
 $Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 
 $Failed = @()
+# The regular patch-check workflow stops at the first failure. The Chromium
+# watcher sets WHISTER_PATCH_CHECK_CONTINUE=1 so the report can list every
+# enabled patch that fails. A failure still makes this script exit nonzero.
+$ContinueAfterFailure = $env:WHISTER_PATCH_CHECK_CONTINUE -eq '1'
 $Short = $Sha.Substring(0, [Math]::Min(10, $Sha.Length))
 $Summary = @(
     "## Patch check vs Chromium ``$Ref`` @ ``$Short``",
@@ -185,7 +189,9 @@ foreach ($patch in $EnabledPatches) {
         Write-Host "::endgroup::"
         $Failed += $patch.Name
         $Summary += "| $($patch.Name) | ❌ $($first -replace '\|','\|') |"
-        break
+        if (-not $ContinueAfterFailure) {
+            break
+        }
     } else {
         $Summary += "| $($patch.Name) | ✅ applied in series |"
     }
