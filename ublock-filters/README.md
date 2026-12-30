@@ -67,6 +67,9 @@ the static `max-age=3600` header, so a browser could keep showing the old
 
 uBlock Origin resolves `!#include` relative to the parent list URL. Hosting
 the uAssets files under `/filters/` keeps those includes on this host.
+The hourly uBlock Origin watcher refreshes `includeFiles` in `lists.json`
+from those parent lists. The HTML index pages stay a plain black file tree
+with the browser default font and folder symbols.
 
 Bundled uBlock Origin still downloads stock lists from the official upstream
 and CDN URLs. Those sources stay in place so list trust, differential updates,

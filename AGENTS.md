@@ -4,8 +4,9 @@ Instructions for AI coding assistants working in this repository.
 
 This file is the source of truth for agents. `.github/copilot-instructions.md`
 points here. Human-oriented setup still lives in `README.md`,
-`docs/RELEASING.md`, `docs/CHROMIUM-WATCHER.md`, `cloudflare-updates/README.md`,
-and `ublock-filters/README.md`. Supporting agent guides are under `docs/ai/`.
+`docs/RELEASING.md`, `docs/CHROMIUM-WATCHER.md`, `docs/UBLOCK-WATCHER.md`,
+`cloudflare-updates/README.md`, and `ublock-filters/README.md`. Supporting
+agent guides are under `docs/ai/`.
 
 Read this file before editing patches, the build script, branding, the updater,
 filter lists, the vendored uBlock Origin tree, or workflows.
@@ -42,6 +43,7 @@ directory names as the version source of truth.
 | `third_party/uBlockOrigin/` | Vendored uBlock Origin tree with Whister customizations. Built by `prepare_ublock.ps1`. |
 | `ublock-filters/` | Cloudflare Worker for `ublock-filters.whisterbrowser.com`. Static Whister lists live in `public/`. |
 | `scripts/validate_whister_filters.py` | Checks the Worker folder, mirrored catalog, bundled lists, and Whister uBlock defaults. |
+| `scripts/sync_whister_ublock.py` | Re-vendors stable uBlock Origin, restores Whister customizations, and copies the published lists. |
 | `update_and_build.ps1` | Fetch/sync Chromium, apply patches, stage overlay and branding, `gn gen`, build `mini_installer`. |
 | `package_installer.ps1` | NSIS installer `dist\WhisterSetup-<version>.exe`. |
 | `package_animated_installer.ps1` | Animated wrapper `dist\WhisterAnimatedSetup-<version>.exe`. |
@@ -55,6 +57,7 @@ directory names as the version source of truth.
 | `.github/workflows/build.yml` | Manual Windows Chromium build. |
 | `.github/workflows/build-release.yml` | Sign and publish after a successful build, or on manual dispatch. |
 | `.github/workflows/chromium-watcher.yml` | Weekly Chromium pin watcher. Scheduled bump pull requests stay off unless `WHISTER_AUTO_UPDATE` is `true`. |
+| `.github/workflows/ublock-watcher.yml` | Hourly uBlock Origin and Whister-list watcher. Opens or updates one draft pull request. |
 
 Keep Chromium source changes in patch files or in `overlay/`. Do not copy
 Chromium sources into this repository as a second tree.
@@ -179,21 +182,38 @@ requires the bundled lists `assets\whister\cookie-notices.txt` and
 `assets\whister\browser-nags.txt`. `package_installer.ps1` requires
 `manifest.json` and `LICENSE.txt` in `resources\whister_ubo`.
 
-`.github/dependabot.yml` does not update `third_party/uBlockOrigin`. Upstream
-uBlock Origin updates still happen by re-vendoring. This tree also contains
-Whister customizations that a re-vendor must keep:
+`.github/dependabot.yml` does not update `third_party/uBlockOrigin`. The
+hourly workflow `.github/workflows/ublock-watcher.yml` re-vendors the latest
+stable tag with `scripts/sync_whister_ublock.py`. It ignores pre-releases and
+`master`. The recorded base lives in `third_party/uBlockOrigin.vendor`.
+This tree also contains Whister customizations that a re-vendor must keep:
 
+- `platform/chromium/manifest.json`: the Whister public key that yields
+  component extension ID `hoganoibjngfmjnnniladdmgmkkigmaj`. The source
+  manifest version can stay at the upstream placeholder; the Chromium build
+  writes `dist/version` into the staged manifest.
 - `src/js/storage.js`: `WHISTER_COOKIE_NOTICE_LISTS`, `WHISTER_DEFAULT_LISTS`,
   `WHISTER_ANNOYANCE_LISTS`, and the flags `whisterDefaultFilterListsApplied`
   and `whisterAnnoyanceFilterListsApplied`. Defaults apply once per generation.
   A later user choice to turn a list off is left alone. Customized selections
-  stay unchanged.
+  stay unchanged. The same file also provides `whisterStartFilterListUpdate`
+  and `whisterGetFilterListUpdateStatus` for first-run setup.
 - `src/js/assets.js`: `WHISTER_ASSET_SOURCES` re-registers the Whister lists
-  after an upstream `assets.json` refresh.
+  after an upstream `assets.json` refresh, rebuilds the default list set, and
+  falls back to the bundled copies if the host is missing.
 - `assets/assets.json`: `whister-cookie-notices` and `whister-browser-nags`,
   each with host URL, GitHub `master` fallback, then the bundled copy.
+- `assets/assets.json` and `assets/assets.dev.json`: `curben-phishing` stays
+  enabled by default.
 - `assets/whister/cookie-notices.txt` and `assets/whister/browser-nags.txt`,
   which must stay identical to `ublock-filters/public/`.
+
+The sync script extracts those diffs from the current tree, applies them to
+the new stable tag, and restores the previous tree if a patch fails or a
+marker disappears. A same-repository pull request or a `master` push that
+changes the published Whister lists refreshes the bundled copies. The same
+workflow also refreshes `ublock-filters/lists.json` `includeFiles` from the
+live uAssets parent lists. Version bumps stay on one draft pull request.
 
 Default-on lists currently include the cookie-notice lists, the two Whister
 lists, and the low-breakage annoyance lists `ublock-annoyances`,
@@ -288,6 +308,7 @@ Pull requests to `master` run `.github/workflows/validate.yml`:
 - `scripts/validate_whister_filters.py` passes
 - listed PowerShell scripts parse, including `tests/UpdateAndBuild.Tests.ps1`
 - `python3 .github/scripts/chromium_watcher.py self-test` passes
+- `python3 scripts/sync_whister_ublock.py self-test` passes
 - Pester tests in `tests/UpdateAndBuild.Tests.ps1` pass
 - PSScriptAnalyzer reports no Error-severity findings in `update_and_build.ps1`
 
@@ -312,6 +333,7 @@ Invoke-Pester -Path tests/UpdateAndBuild.Tests.ps1
 
 ```bash
 python3 .github/scripts/chromium_watcher.py self-test
+python3 scripts/sync_whister_ublock.py self-test
 python3 scripts/validate_whister_filters.py
 ```
 
@@ -342,8 +364,9 @@ was actually run.
   a manifest public key and Authenticode thumbprint are configured.
 - Do not point a fork at Whister-hosted update, release, or filter-list
   endpoints. See `docs/ai/forking.md`.
-- When re-vendoring uBlock Origin, restore the Whister storage, assets, and
-  bundled-list customizations before treating the tree as current.
+- When re-vendoring uBlock Origin, use `scripts/sync_whister_ublock.py` or
+  restore every customization listed above, including the manifest key,
+  phishing default, setup download helpers, and bundled lists.
 - Do not fetch the bangs directory unless the user chooses **Update bangs**.
 - This repository has no top-level `LICENSE` file. The only license text in
   tree for a bundled product is `third_party/uBlockOrigin/LICENSE.txt` (GNU

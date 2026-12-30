@@ -1,4 +1,4 @@
-upstream: https://github.com/gorhill/uBlock
+upstream: https://github.com/gorhill/uBlock.git
 version: 1.78.2
 tag: 1.78.2
 commit: 6e0acf8de00de87d8982f14ae58a4fdcab258b19
@@ -12,5 +12,10 @@ note: just after upstream 1.76.2
 Local changes carried on top of upstream:
 - platform/chromium/manifest.json includes the Whister public key that yields component extension ID hoganoibjngfmjnnniladdmgmkkigmaj
 - assets/assets.json and assets/assets.dev.json leave curben-phishing enabled by default. uBlock selects a list on first launch when its assets entry is not marked off. ublock-badware and urlhaus-1 are already enabled by default.
+- assets/assets.json registers whister-cookie-notices and whister-browser-nags with the host URL, GitHub master fallback, then the bundled copy.
+- src/js/assets.js re-registers those Whister lists after an upstream assets.json refresh and falls back to the bundled copies.
+- src/js/storage.js enables the Whister default lists once per generation and exposes the setup filter-list download helpers.
+- assets/whister/ holds the bundled copies of the Whister lists.
 
 The Chromium build reads dist/version. Submodules used only by the MV3 and publish workflows are not vendored.
+Track stable release tags only. Do not vendor master or a pre-release.

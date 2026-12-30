@@ -38,7 +38,11 @@ jobs:
           test -f updater/scripts/New-WhisterUpdateManifest.ps1
           test -f docs/RELEASING.md
           test -f third_party/uBlockOrigin/platform/chromium/manifest.json
+          test -f third_party/uBlockOrigin.vendor
           test -f scripts/validate_whister_filters.py
+          test -f scripts/sync_whister_ublock.py
+          test -f scripts/publish_whister_ublock.sh
+          test -f .github/workflows/ublock-watcher.yml
           test -f ublock-filters/wrangler.jsonc
           test -f ublock-filters/index.js
           test -f ublock-filters/lists.json
@@ -103,6 +107,9 @@ jobs:
 
       - name: Test Chromium watcher
         run: python3 .github/scripts/chromium_watcher.py self-test
+
+      - name: Test uBlock Origin sync
+        run: python3 scripts/sync_whister_ublock.py self-test
 
       - name: Test build script helpers
         shell: pwsh

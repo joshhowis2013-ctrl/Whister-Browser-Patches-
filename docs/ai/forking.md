@@ -81,8 +81,10 @@ and deploy trigger. Do not reuse the upstream custom domain.
 
 Keep the Whister uBlock customizations listed in `AGENTS.md` if the fork still
 ships those lists. Re-vendoring upstream uBlock Origin without restoring
-`storage.js`, `assets.js`, `assets.json`, and `assets/whister/` drops the
-defaults and bundled copies.
+the manifest key, `storage.js`, `assets.js`, `assets.json`,
+`assets.dev.json`, and `assets/whister/` drops the defaults and bundled
+copies. A fork that keeps `.github/workflows/ublock-watcher.yml` must also
+keep `scripts/sync_whister_ublock.py` and replace the Whister host URLs.
 
 ## Update feed and hosted pages
 

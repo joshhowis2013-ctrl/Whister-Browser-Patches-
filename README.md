@@ -19,6 +19,10 @@ layout, patch and Chromium-bump steps, validation, and fork/rebrand notes.
   Chromium pins in `update_and_build.ps1` with current Chromium releases,
   checks the patch series, and opens a tracking issue. See
   `docs/CHROMIUM-WATCHER.md`.
+- **uBlock Origin watcher** runs hourly, on demand, and when the published
+  Whister lists change. It refreshes the vendored stable uBlock Origin tree,
+  the bundled list copies, and the Worker include catalog. Version bumps go
+  to one draft pull request. See `docs/UBLOCK-WATCHER.md`.
 
 ## Local build
 
