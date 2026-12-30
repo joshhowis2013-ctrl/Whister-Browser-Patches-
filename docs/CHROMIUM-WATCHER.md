@@ -77,9 +77,14 @@ used in the tracking issue. A patch that no longer applies is recorded on the
 issue; it does not fail the watcher job.
 
 Each needed channel is checked in its own matrix job so stable and beta can
-run in parallel. The shared patch script changes into `chromium-src`, so the
-workflow restores `$env:GITHUB_WORKSPACE` after every check, including
-failures, and calls the watcher parser by absolute path.
+run in parallel. Before the Chromium checkout, the Windows jobs set
+`core.autocrlf=false` and `core.longpaths=true`, matching the shared patch
+script, plus `core.filemode=false`, `core.fscache=true`,
+`core.preloadindex=true`, and `branch.autosetuprebase=always`. They do not set
+`core.eol=crlf`, because Chromium sources and Whister patches are LF and CRLF
+conversion would break `git apply`. The shared patch script changes into
+`chromium-src`, so the workflow restores `$env:GITHUB_WORKSPACE` after every
+check, including failures, and calls the watcher parser by absolute path.
 
 On current `master`, the shared script applies the enabled series in
 `update_and_build.ps1` order.
