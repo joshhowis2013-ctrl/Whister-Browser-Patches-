@@ -18,6 +18,7 @@ void AddSource(content::WebUI* web_ui, const char* host, int html_id) {
   source->SetDefaultResource(html_id);
   source->AddResourcePath("settings.css", IDR_WHISTER_SETTINGS_CSS);
   source->AddResourcePath("settings.js", IDR_WHISTER_SETTINGS_JS);
+  source->AddResourcePath("whister-logo.png", IDR_WHISTER_NEW_TAB_LOGO);
   web_ui->AddMessageHandler(std::make_unique<WhisterSettingsHandler>());
 }
 

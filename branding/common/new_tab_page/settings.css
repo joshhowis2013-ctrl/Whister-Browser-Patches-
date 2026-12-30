@@ -482,11 +482,22 @@ html[data-theme="light"] .whister-btn-primary.loading::after {
   text-align: left;
   text-transform: none;
 }
-.setup .setup-kicker .mark {
+.setup .setup-logo {
+  display: grid;
+  place-items: center;
   width: 28px;
   height: 28px;
-  border-radius: 8px;
-  font-size: 13px;
+  overflow: hidden;
+  flex: none;
+}
+.setup .setup-logo img {
+  width: 118px;
+  height: 116px;
+  max-width: none;
+  object-fit: contain;
+}
+html:not([data-theme="light"]) .setup .setup-logo img {
+  filter: invert(1);
 }
 .setup-count {
   margin: 0;
