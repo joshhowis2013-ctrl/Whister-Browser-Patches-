@@ -41,6 +41,7 @@ jobs:
           test -f third_party/uBlockOrigin.vendor
           test -f scripts/validate_whister_filters.py
           test -f scripts/sync_whister_ublock.py
+          test -f scripts/publish_whister_ublock.sh
           test -f .github/workflows/ublock-watcher.yml
           test -f ublock-filters/wrangler.jsonc
           test -f ublock-filters/index.js

@@ -392,15 +392,25 @@ def write_patch(old_file: Path, new_file: Path, rel: str, patch_file: Path) -> N
 
 
 def apply_patch(tree: Path, patch_file: Path) -> None:
+    # git apply walks up to the surrounding repository root. Apply from this
+    # repository with an explicit directory so the patch lands in the vendored
+    # tree even when that tree sits inside Whister-Browser-Patches-.
+    try:
+        directory = tree.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
+        cwd = REPO_ROOT
+        command = ["git", "apply", "--verbose", f"--directory={directory}", str(patch_file)]
+    except ValueError:
+        cwd = tree
+        command = ["git", "apply", "--verbose", str(patch_file)]
     result = subprocess.run(
-        ["git", "apply", "--verbose", str(patch_file)],
-        cwd=tree,
+        command,
+        cwd=cwd,
         check=False,
         capture_output=True,
         text=True,
     )
-    if result.returncode != 0:
-        detail = (result.stderr or result.stdout or "").strip()
+    detail = (result.stderr or result.stdout or "").strip()
+    if result.returncode != 0 or "Skipped patch" in detail:
         fail(f"could not reapply {patch_file.name}: {detail}")
 
 

@@ -28,8 +28,9 @@ browser default font and folder symbols. The watcher does not restyle them.
 
 ## Schedule
 
-- Hourly
+- Hourly at minute 17
 - On a push to `master` that changes the published Whister lists
+- On a same-repository pull request that changes those lists
 - Manual runs from **Actions → uBlock Origin watcher → Run workflow**
 
 A cheap detect step exits without cloning uBlock Origin when the recorded
@@ -42,12 +43,29 @@ deploys `ublock-filters` only after a change lands on `master`.
 
 ## Pull requests
 
-Results go to **one draft pull request**, matching the Chromium watcher:
+Version bumps and `lists.json` refreshes go to **one draft pull request**,
+matching the Chromium watcher:
 
 - branch: `ublock-watcher/update`
 - later runs update that same pull request instead of opening another one
+- a later run skips the commit when that branch already has the same files
 
-The watcher does not commit to `master`.
+The watcher does not open a second pull request for the same update.
+
+## List edits
+
+`validate.yml` requires the bundled copies to match `ublock-filters/public/`.
+A change that updates only the public files would otherwise fail that check.
+
+- On a same-repository pull request, the watcher copies the published lists
+  into `third_party/uBlockOrigin/assets/whister/` and pushes that commit to
+  the pull request branch.
+- On a push to `master`, the watcher copies those files and pushes the
+  bundled copies to `master` when the branch allows it. If that push is
+  refused, the copies go on the draft update pull request instead.
+
+Use the `whister-releases` GitHub App token for those pushes. A push made
+with `GITHUB_TOKEN` does not start a new validate run.
 
 ## Customizations
 
@@ -68,7 +86,6 @@ Open **Actions → uBlock Origin watcher → Run workflow** and set:
 | Input | Values | Meaning |
 |---|---|---|
 | `dry_run` | `true` or `false` | When `true`, print the plan and do not open a pull request. |
-| `lists_only` | `true` or `false` | When `true`, refresh bundled Whister lists only. |
 
 ## Permissions and tokens
 

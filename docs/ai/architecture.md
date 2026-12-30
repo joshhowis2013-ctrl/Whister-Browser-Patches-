@@ -94,7 +94,9 @@ config. Public updates stay disabled while the key or thumbprint is empty.
   tracking issue or a draft pin-bump pull request.
 - `ublock-watcher.yml` checks hourly for a newer stable uBlock Origin
   release, stale bundled Whister lists, and new uAssets `!#include` files.
-  It opens or updates one draft pull request and does not publish a release.
+  Version bumps go to one draft pull request. A list-only mismatch is copied
+  onto the same-repository pull request or onto `master`. The workflow does
+  not publish a release.
 
 See `AGENTS.md` for the enabled patch list and the files that must stay in
 sync.

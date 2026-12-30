@@ -2,20 +2,20 @@ name: uBlock Origin watcher
 
 on:
   schedule:
-    - cron: '0 * * * *' # Hourly
+    - cron: '17 * * * *' # Hourly, off the hour
   workflow_dispatch:
     inputs:
       dry_run:
         description: Detect updates and print the plan without opening a pull request
         type: boolean
         default: false
-      lists_only:
-        description: Refresh bundled Whister lists and skip the upstream uBlock check
-        type: boolean
-        default: false
   push:
     branches:
       - master
+    paths:
+      - 'ublock-filters/public/cookie-notices.txt'
+      - 'ublock-filters/public/browser-nags.txt'
+  pull_request:
     paths:
       - 'ublock-filters/public/cookie-notices.txt'
       - 'ublock-filters/public/browser-nags.txt'
@@ -28,121 +28,74 @@ permissions:
   contents: read
 
 jobs:
-  sync:
-    name: Detect and prepare uBlock updates
+  repair-pr-lists:
+    name: Copy Whister lists onto the pull request
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     permissions:
-      contents: read
-    outputs:
-      needs_update: ${{ steps.detect.outputs.needs_update }}
-      dry_run: ${{ steps.mode.outputs.dry_run }}
-      lists_only: ${{ steps.mode.outputs.lists_only }}
+      contents: write
     steps:
-      - name: Check out repository
+      - name: Detect GitHub App credentials
+        id: app
+        env:
+          APP_ID: ${{ secrets.WHISTER_RELEASES_APP_ID }}
+          APP_KEY: ${{ secrets.WHISTER_RELEASES_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -n "${APP_ID}" ] && [ -n "${APP_KEY}" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create whister-releases GitHub App token
+        id: app-token
+        if: steps.app.outputs.available == 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.WHISTER_RELEASES_APP_ID }}
+          private-key: ${{ secrets.WHISTER_RELEASES_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Check out the pull request branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.ref }}
+          token: ${{ steps.app-token.outputs.token || github.token }}
+          persist-credentials: true
 
-      - name: Record run mode
-        id: mode
-        env:
-          DISPATCH_DRY_RUN: ${{ github.event.inputs.dry_run }}
-          DISPATCH_LISTS_ONLY: ${{ github.event.inputs.lists_only }}
-          EVENT_NAME: ${{ github.event_name }}
+      - name: Copy published lists into the bundled extension assets
         run: |
           set -euo pipefail
-          if [ "${DISPATCH_DRY_RUN}" = "true" ]; then
-            echo "dry_run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "dry_run=false" >> "$GITHUB_OUTPUT"
-          fi
-          if [ "${EVENT_NAME}" = "push" ] || [ "${DISPATCH_LISTS_ONLY}" = "true" ]; then
-            echo "lists_only=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "lists_only=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Detect needed updates
-        id: detect
-        env:
-          LISTS_ONLY: ${{ steps.mode.outputs.lists_only }}
-        run: |
-          set -euo pipefail
-          extra=()
-          if [ "${LISTS_ONLY}" = "true" ]; then
-            extra+=(--lists-only)
-          fi
-          python3 scripts/sync_whister_ublock.py detect --output ublock-watcher-detect.json "${extra[@]}"
           python3 - <<'PY'
-          import json, os
           from pathlib import Path
-          data = json.loads(Path("ublock-watcher-detect.json").read_text(encoding="utf-8"))
-          Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8").write(
-              f"needs_update={'true' if data.get('needs_update') else 'false'}\n"
-          )
-          print(
-              "current={current} latest={latest} lists={lists} includes={includes} needs_update={needs}".format(
-                  current=data.get("current_version"),
-                  latest=data.get("latest_version"),
-                  lists=data.get("lists_update"),
-                  includes=data.get("include_update"),
-                  needs=data.get("needs_update"),
-              )
-          )
+          public = Path("ublock-filters/public")
+          bundled = Path("third_party/uBlockOrigin/assets/whister")
+          bundled.mkdir(parents=True, exist_ok=True)
+          for name in ("cookie-notices.txt", "browser-nags.txt"):
+              (bundled / name).write_text((public / name).read_text(encoding="utf-8"), encoding="utf-8")
           PY
-
-      - name: Apply updates in the working tree
-        if: steps.detect.outputs.needs_update == 'true' && steps.mode.outputs.dry_run != 'true'
-        env:
-          LISTS_ONLY: ${{ steps.mode.outputs.lists_only }}
-        run: |
-          set -euo pipefail
-          extra=()
-          if [ "${LISTS_ONLY}" = "true" ]; then
-            extra+=(--lists-only)
+          git add third_party/uBlockOrigin/assets/whister/cookie-notices.txt \
+            third_party/uBlockOrigin/assets/whister/browser-nags.txt
+          if git diff --cached --quiet; then
+            echo "Bundled lists already match the pull request."
+            exit 0
           fi
-          python3 scripts/sync_whister_ublock.py sync --output ublock-watcher-sync.json "${extra[@]}"
-          python3 scripts/validate_whister_filters.py
-          python3 scripts/sync_whister_ublock.py self-test
+          git config user.name "whister-ublock-watcher"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Copy published Whister lists into the bundled uBlock Origin assets"
+          git push origin "HEAD:refs/heads/${{ github.event.pull_request.head.ref }}"
 
-      - name: Upload sync results
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ublock-watcher-detect
-          path: |
-            ublock-watcher-detect.json
-            ublock-watcher-sync.json
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Upload updated tree
-        if: steps.detect.outputs.needs_update == 'true' && steps.mode.outputs.dry_run != 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ublock-watcher-tree
-          path: |
-            third_party/uBlockOrigin
-            third_party/uBlockOrigin.vendor
-            ublock-filters/lists.json
-          retention-days: 7
-
-  publish:
-    name: Open or update draft pull request
-    needs: sync
-    if: needs.sync.outputs.needs_update == 'true' && needs.sync.outputs.dry_run != 'true'
+  sync:
+    name: Detect, repair, and publish uBlock updates
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: write
       pull-requests: write
     steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
       - name: Detect GitHub App credentials
         id: app
         env:
@@ -170,88 +123,94 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      - name: Check out repository with write credentials
+      - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ steps.app-token.outputs.token || github.token }}
           persist-credentials: true
 
-      - name: Create the update branch from the default branch
+      - name: Record dry-run mode
+        id: mode
+        env:
+          DISPATCH_DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [ "${DISPATCH_DRY_RUN}" = "true" ]; then
+            echo "dry_run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "dry_run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Repair bundled lists on master
+        id: repair
+        if: github.event_name == 'push' && steps.mode.outputs.dry_run != 'true'
         env:
           BASE_REF: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
-          git fetch origin "${BASE_REF}"
-          git checkout -B ublock-watcher/update "origin/${BASE_REF}"
+          python3 scripts/sync_whister_ublock.py sync --lists-only --output ublock-lists-repair.json
+          git add third_party/uBlockOrigin/assets/whister/cookie-notices.txt \
+            third_party/uBlockOrigin/assets/whister/browser-nags.txt
+          if git diff --cached --quiet; then
+            echo "repaired=false" >> "$GITHUB_OUTPUT"
+            echo "Bundled lists already match master."
+            exit 0
+          fi
+          git config user.name "whister-ublock-watcher"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Copy published Whister lists into the bundled uBlock Origin assets"
+          if git push origin "HEAD:refs/heads/${BASE_REF}"; then
+            echo "repaired=true" >> "$GITHUB_OUTPUT"
+            echo "Pushed the bundled list copies to ${BASE_REF}."
+          else
+            echo "Direct push to ${BASE_REF} failed. The update pull request will carry the list copies."
+            git reset --hard HEAD~1
+            echo "repaired=false" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Download updated tree
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
-          name: ublock-watcher-tree
-          path: ${{ runner.temp }}/ublock-watcher-tree
-
-      - name: Install the validated tree
+      - name: Detect needed updates
+        id: detect
         run: |
           set -euo pipefail
-          artifact="${RUNNER_TEMP}/ublock-watcher-tree"
-          test -d "${artifact}/third_party/uBlockOrigin"
-          test -f "${artifact}/third_party/uBlockOrigin.vendor"
-          test -f "${artifact}/ublock-filters/lists.json"
-          rm -rf third_party/uBlockOrigin
-          cp -a "${artifact}/third_party/uBlockOrigin" third_party/uBlockOrigin
-          cp -a "${artifact}/third_party/uBlockOrigin.vendor" third_party/uBlockOrigin.vendor
-          cp -a "${artifact}/ublock-filters/lists.json" ublock-filters/lists.json
+          python3 scripts/sync_whister_ublock.py detect --output ublock-watcher-detect.json
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          data = json.loads(Path("ublock-watcher-detect.json").read_text(encoding="utf-8"))
+          Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8").write(
+              f"needs_update={'true' if data.get('needs_update') else 'false'}\n"
+          )
+          print(
+              "current={current} latest={latest} lists={lists} includes={includes} needs_update={needs}".format(
+                  current=data.get("current_version"),
+                  latest=data.get("latest_version"),
+                  lists=data.get("lists_update"),
+                  includes=data.get("include_update"),
+                  needs=data.get("needs_update"),
+              )
+          )
+          PY
 
-      - name: Create or update one draft pull request
+      - name: Apply updates in the working tree
+        if: steps.detect.outputs.needs_update == 'true' && steps.mode.outputs.dry_run != 'true'
+        run: |
+          set -euo pipefail
+          python3 scripts/sync_whister_ublock.py sync --output ublock-watcher-sync.json
+          python3 scripts/validate_whister_filters.py
+          python3 scripts/sync_whister_ublock.py self-test
+          mkdir -p "${RUNNER_TEMP}/ublock-prepared"
+          rm -rf "${RUNNER_TEMP}/ublock-prepared/third_party" "${RUNNER_TEMP}/ublock-prepared/ublock-filters"
+          mkdir -p "${RUNNER_TEMP}/ublock-prepared/third_party" "${RUNNER_TEMP}/ublock-prepared/ublock-filters"
+          cp -a third_party/uBlockOrigin "${RUNNER_TEMP}/ublock-prepared/third_party/uBlockOrigin"
+          cp -a third_party/uBlockOrigin.vendor "${RUNNER_TEMP}/ublock-prepared/third_party/uBlockOrigin.vendor"
+          cp -a ublock-filters/lists.json "${RUNNER_TEMP}/ublock-prepared/ublock-filters/lists.json"
+
+      - name: Open or update one draft pull request
+        if: steps.detect.outputs.needs_update == 'true' && steps.mode.outputs.dry_run != 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
           TOKEN_SOURCE: ${{ steps.app.outputs.token_source }}
           BASE_REF: ${{ github.event.repository.default_branch }}
           REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          cd "${GITHUB_WORKSPACE}"
-          git config user.name "whister-ublock-watcher"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          branch="ublock-watcher/update"
-
-          git add third_party/uBlockOrigin third_party/uBlockOrigin.vendor ublock-filters/lists.json
-          if git diff --cached --quiet; then
-            echo "Working tree already matches the prepared update; nothing to commit."
-            exit 0
-          fi
-
-          current="$(python3 - <<'PY'
-          from pathlib import Path
-          text = Path("third_party/uBlockOrigin.vendor").read_text(encoding="utf-8")
-          for line in text.splitlines():
-              if line.startswith("version:"):
-                  print(line.split(":", 1)[1].strip())
-                  break
-          PY
-          )"
-          git commit -m "Refresh vendored uBlock Origin and Whister list copies (${current})"
-
-          git push --force-with-lease origin "HEAD:refs/heads/${branch}"
-
-          body_file="$(mktemp)"
-          {
-            echo "Automated draft PR from the uBlock Origin watcher."
-            echo
-            echo "This change refreshes the vendored uBlock Origin tree from the latest stable upstream release, reapplies the Whister customizations, copies the current Whister lists into the bundled extension assets, and updates \`ublock-filters/lists.json\` include files when upstream parent lists change."
-            echo "It does not start a Chromium build, publish a release, or deploy the filter Worker."
-            echo
-            echo "Vendored version after this update: ${current}"
-            if [ "${TOKEN_SOURCE}" = "github_token" ]; then
-              echo
-              echo "Note: this PR was created with GITHUB_TOKEN, so CI will not auto-run. Re-run checks from the Actions tab or configure the whister-releases GitHub App."
-            fi
-          } > "${body_file}"
-
-          existing="$(gh pr list --repo "${REPO}" --head "${branch}" --state open --json number,url --jq '.[0].url // empty')"
-          if [ -n "${existing}" ]; then
-            gh pr edit "${existing}" --title "Refresh vendored uBlock Origin (${current})" --body-file "${body_file}"
-          else
-            gh pr create --repo "${REPO}" --draft --base "${BASE_REF}" --head "${branch}" \
-              --title "Refresh vendored uBlock Origin (${current})" --body-file "${body_file}"
-          fi
+          PREPARED_TREE: ${{ runner.temp }}/ublock-prepared
+        run: bash scripts/publish_whister_ublock.sh

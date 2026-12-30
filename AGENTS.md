@@ -210,10 +210,10 @@ This tree also contains Whister customizations that a re-vendor must keep:
 
 The sync script extracts those diffs from the current tree, applies them to
 the new stable tag, and restores the previous tree if a patch fails or a
-marker disappears. A push to `master` that changes the published Whister
-lists refreshes the bundled copies. The same workflow also refreshes
-`ublock-filters/lists.json` `includeFiles` from the live uAssets parent
-lists.
+marker disappears. A same-repository pull request or a `master` push that
+changes the published Whister lists refreshes the bundled copies. The same
+workflow also refreshes `ublock-filters/lists.json` `includeFiles` from the
+live uAssets parent lists. Version bumps stay on one draft pull request.
 
 Default-on lists currently include the cookie-notice lists, the two Whister
 lists, and the low-breakage annoyance lists `ublock-annoyances`,
