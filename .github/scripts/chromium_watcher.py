@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+\.\d+$")
+PATCH_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.patch$")
 PIN_RE = re.compile(
     r'(?P<prefix>\$TargetChromiumVersion\s*=\s*"refs/tags/)(?P<version>\d+\.\d+\.\d+\.\d+)(?P<suffix>")'
 )
@@ -1209,6 +1210,8 @@ def parse_patch_check_output(
         result = match.group("result").strip()
         if name.lower() in {"patch", "---"} or set(name) <= {"-"}:
             continue
+        if not PATCH_NAME_RE.match(name):
+            continue
         lowered = result.lower()
         if "skip" in lowered:
             status = "skipped"
@@ -1261,13 +1264,17 @@ def parse_patch_check_output(
         if current and "All enabled patches apply." in log_text:
             mark_pass(current)
 
-    failed = [item["name"] for item in patches if item["result"] == "fail"]
-    fail_line = re.search(
-        r"Patch check failed for: (?P<names>.+)",
+    failed = [item["name"] for item in patches if item["result"] == "fail" and PATCH_NAME_RE.match(item["name"])]
+    patches = [item for item in patches if PATCH_NAME_RE.match(item["name"])]
+    # GitHub echoes the PowerShell throw, whose text is not a patch list:
+    # throw "Patch check failed for: $($Failed -join ', ')"
+    for fail_line in re.finditer(
+        r"Patch check failed for: (?P<names>[^\r\n]+)",
         log_text + "\n" + summary_text,
-    )
-    if fail_line:
-        for name in [part.strip() for part in fail_line.group("names").split(",") if part.strip()]:
+    ):
+        for name in [part.strip().strip("`") for part in fail_line.group("names").split(",") if part.strip()]:
+            if not PATCH_NAME_RE.match(name):
+                continue
             if name not in failed:
                 failed.append(name)
             if not any(item["name"] == name for item in patches):
@@ -1445,6 +1452,19 @@ def cmd_self_test(_: argparse.Namespace) -> int:
         item["name"] == "disable_telemetry.patch" and item["result"] == "skipped"
         for item in real["patches"]
     )
+
+    run_log = Path(__file__).resolve().parent / "testdata" / "patch-check-stable-52715536918.log"
+    echoed = parse_patch_check_output(
+        "160.0.8195.45",
+        run_log.read_text(encoding="utf-8"),
+        "",
+        exit_code=1,
+        channel="stable",
+    )
+    assert echoed["ok"] is False
+    assert echoed["failed"] == ["degoogle_missing_api_keys_infobar.patch"]
+    assert all(PATCH_NAME_RE.match(name) for name in echoed["failed"])
+    assert not any("$(" in item["name"] or "Failed" in item["name"] for item in echoed["patches"])
 
     sequential_summary = """
 | Patch | Result |

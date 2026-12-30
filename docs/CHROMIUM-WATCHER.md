@@ -110,7 +110,12 @@ which keeps the hosted runner within disk limits.
 The watcher sets `CHROMIUM_REF` to the candidate tag, captures the script log
 and step summary, and converts that output into the per-patch pass/fail report
 used in the tracking issue. A patch that no longer applies is recorded on the
-issue; it does not fail the watcher job.
+issue; it does not fail the watcher job. The watcher also sets
+`WHISTER_PATCH_CHECK_CONTINUE=1` so the shared script keeps checking the rest
+of the enabled series after one patch fails. The regular patch-check workflow
+does not set that variable and still stops at the first failure. Any failure
+still blocks the version-bump pull request. The report accepts only real
+`.patch` file names, so a PowerShell status line is not listed as a patch.
 
 Each needed channel is checked in its own matrix job so stable and beta can
 run in parallel. Before the Chromium checkout, the Windows jobs set

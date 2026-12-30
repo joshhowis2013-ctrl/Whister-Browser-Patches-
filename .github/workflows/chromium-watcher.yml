@@ -144,6 +144,9 @@ jobs:
           $watcherPath = Join-Path $workspace '.github\scripts\chromium_watcher.py'
           $env:CHROMIUM_REF = $target
           $env:GITHUB_STEP_SUMMARY = $summaryPath
+          # Watcher reports need every failing patch. The regular patch-check
+          # workflow leaves this unset and still stops at the first failure.
+          $env:WHISTER_PATCH_CHECK_CONTINUE = '1'
 
           $exitCode = 0
           try {
