@@ -277,7 +277,39 @@ if (steps.length) {
   for (const button of document.querySelectorAll('[data-back]')) {
     button.addEventListener('click', () => showStep(currentStep - 1));
   }
-  showStep(0);
+
+  const intro = document.getElementById('setup-intro');
+  const setupMain = document.querySelector('.setup main');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let introDone = false;
+  function finishIntro() {
+    if (introDone) return;
+    introDone = true;
+    if (intro) intro.remove();
+    document.body.classList.remove('setup-intro-active');
+    if (setupMain) setupMain.removeAttribute('aria-hidden');
+    showStep(0);
+  }
+  if (!intro || reduceMotion) {
+    finishIntro();
+  } else {
+    const skip = document.getElementById('setup-intro-skip');
+    if (skip) skip.focus({ preventScroll: true });
+    const leave = () => {
+      if (introDone || intro.classList.contains('is-leaving')) return;
+      intro.classList.add('is-leaving');
+      document.body.classList.remove('setup-intro-active');
+      window.setTimeout(finishIntro, 420);
+    };
+    if (skip) skip.addEventListener('click', leave);
+    intro.addEventListener('click', (event) => {
+      if (event.target === intro) leave();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') leave();
+    });
+    window.setTimeout(leave, 2100);
+  }
 }
 
 const filterUpdateButton = document.getElementById('ublock-filter-update');

@@ -26,6 +26,7 @@ source_set("whister") {
     "//third_party/blink/public/common",
     "//url",
     "//services/network/public/cpp",
+    "//services/network/public/mojom",
     "//ui/base",
     "//v8:v8_version",
   ]

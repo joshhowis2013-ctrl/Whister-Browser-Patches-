@@ -6,10 +6,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="settings.css">
 </head>
-<body class="setup">
-  <main aria-labelledby="setup-title">
+<body class="setup setup-intro-active">
+  <div class="setup-intro" id="setup-intro" role="dialog" aria-modal="true" aria-labelledby="setup-intro-title">
+    <img class="setup-intro-logo" src="whister-setup-logo.png" alt="" width="128" height="126">
+    <h1 id="setup-intro-title">Say hi to Whister</h1>
+    <button class="setup-intro-skip" id="setup-intro-skip" type="button">Skip</button>
+  </div>
+  <main aria-labelledby="setup-title" aria-hidden="true">
     <div class="setup-top">
-      <p class="setup-kicker"><span class="setup-logo" aria-hidden="true"><img src="whister-logo.png" alt=""></span>Whister</p>
+      <p class="setup-kicker"><span class="setup-logo" aria-hidden="true"><img src="whister-setup-logo.png" alt="" width="28" height="28"></span>Whister</p>
       <p class="setup-count" id="setup-count">1 of 6</p>
     </div>
     <div class="dots" aria-label="Setup progress">
