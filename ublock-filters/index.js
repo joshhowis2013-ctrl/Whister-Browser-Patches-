@@ -95,13 +95,13 @@ function fileItem(entry, extra) {
   const licenseHtml = /^https?:\/\//.test(entry.license)
     ? `<a href="${license}">${license}</a>`
     : license;
-  const note = extra ? `<span class="note">${escapeHtml(extra)}</span>` : "";
+  const note = extra ? `<div>${escapeHtml(extra)}</div>` : "";
   return `<li>
-    <a href="${href}">${href}</a>
-    <span class="title">${title}</span>
+    <div><a href="${href}">${href}</a></div>
+    <div>${title}</div>
     ${note}
-    <span class="meta">Source: <a href="${source}">${source}</a></span>
-    <span class="meta">License: ${licenseHtml}</span>
+    <div>Source: <a href="${source}">${source}</a></div>
+    <div>License: ${licenseHtml}</div>
   </li>`;
 }
 
@@ -111,13 +111,13 @@ function folderBlock(folder, nested) {
     .map((entry) => fileItem(entry, `Loaded automatically by ${entry.includedBy}`))
     .join("");
   const includeSection = includes
-    ? `<p class="subhead">Include files</p><ul class="files">${includes}</ul>`
+    ? `<p>Include files</p><ul>${includes}</ul>`
     : "";
-  const body = `<ul class="files">${files}</ul>${includeSection}`;
+  const body = `<ul>${files}</ul>${includeSection}`;
   if (!nested) {
     return body;
   }
-  return `<li class="folder">
+  return `<li>
     <a href="/${folder}/">/${folder}/</a>
     ${body}
   </li>`;
@@ -129,11 +129,11 @@ function pageHtml(kind) {
     ? "This host publishes Whister’s own lists and cached copies of uBlock Origin lists. Each mirrored file keeps its upstream source and license."
     : `Files in <code>/${kind}/</code>. Include files are loaded automatically when uBlock Origin reads the parent list.`;
   const tree = kind === "root"
-    ? `<p class="subhead">Whister lists</p>
-      <ul class="files">
+    ? `<p>Whister lists</p>
+      <ul>
         ${(catalog.whisterLists || []).map((entry) => fileItem(entry)).join("")}
       </ul>
-      <ul class="tree">
+      <ul>
         ${folderBlock("filters", true)}
         ${folderBlock("thirdparties", true)}
       </ul>`
@@ -147,63 +147,14 @@ function pageHtml(kind) {
   <title>${escapeHtml(heading)}</title>
   <style>
     :root { color-scheme: dark; }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background: #0d0e15;
-      color: #e2e8f0;
-      font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
-    }
-    .glow {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      background:
-        radial-gradient(600px 400px at 85% -5%, rgba(37, 99, 235, .28), transparent 70%),
-        radial-gradient(500px 350px at 0% 100%, rgba(0, 200, 255, .10), transparent 70%);
-    }
-    main { position: relative; max-width: 920px; margin: 0 auto; padding: 40px 24px 72px; }
-    .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; font-weight: 700; }
-    .mark {
-      display: inline-grid; place-items: center;
-      width: 30px; height: 30px; border-radius: 9px;
-      background: linear-gradient(135deg, #2563eb, #60a5fa);
-      color: #fff; font-weight: 800;
-    }
-    h1 { margin: 0 0 8px; font-size: 30px; letter-spacing: -.02em; }
-    .lead, .meta, .note, .subhead { color: #94a3b8; }
-    .panel {
-      margin-top: 24px;
-      border: 1px solid #23263a;
-      border-radius: 16px;
-      background: rgba(26, 28, 41, .85);
-      padding: 8px 8px 16px;
-    }
-    ul { list-style: none; margin: 0; padding: 0; }
-    .tree > li, .files > li, .folder { padding: 12px 14px; }
-    .tree > li + li, .files > li + li { border-top: 1px solid #0d0e15; }
-    .folder { margin-top: 8px; }
-    .folder > a { font-weight: 700; }
-    a { color: #93c5fd; text-decoration: none; }
-    a:hover, a:focus-visible { color: #fff; outline: none; }
-    .files a, .tree > li > a { font-weight: 700; }
-    .title, .meta, .note { display: block; }
-    .title { margin-top: 2px; color: #e2e8f0; }
-    .note { margin-top: 2px; font-size: 13px; }
-    .meta { margin-top: 2px; font-size: 12px; overflow-wrap: anywhere; }
-    .subhead { margin: 16px 14px 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #60a5fa; }
-    code { font: 13px Consolas, monospace; color: #b8c0d4; }
+    body { background: #000; color: #fff; }
+    a { color: #9ecbff; }
   </style>
 </head>
 <body>
-  <div class="glow"></div>
-  <main>
-    <div class="brand"><span class="mark">W</span> Whister</div>
-    <h1>${escapeHtml(heading)}</h1>
-    <p class="lead">${intro}</p>
-    <div class="panel">${tree}</div>
-  </main>
+  <h1>${escapeHtml(heading)}</h1>
+  <p>${intro}</p>
+  ${tree}
 </body>
 </html>`;
 }

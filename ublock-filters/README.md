@@ -50,7 +50,8 @@ The two Whister lists are listed first as clickable files, with the same
 `/cookie-notices.txt` and `/browser-nags.txt` URLs.
 `/filters`, `/filters/`, `/thirdparties`, and `/thirdparties/` list that
 folder’s files, including `!#include` files marked as loaded automatically.
-The page is generated from `lists.json`. HTML pages use `Cache-Control:
+The page is generated from `lists.json`. The HTML pages use a plain black
+background and the browser default font. HTML pages use `Cache-Control:
 no-cache`. Error responses use `Cache-Control: no-store` so a browser does
 not keep an old 404. Successful `.txt` responses keep the one-hour cache.
 
