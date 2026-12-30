@@ -1,7 +1,9 @@
 #include "chrome/browser/ui/webui/whister/whister_settings_handler.h"
+#include "chrome/browser/ui/webui/whister/whister_bangs.h"
 #include "chrome/browser/ui/webui/whister/whister_browser_import.h"
 #include <array>
 #include <algorithm>
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -240,6 +242,15 @@ namespace whister {
             base::BindRepeating(
                 &WhisterSettingsHandler::HandleImportBrowserBookmarks,
                 base::Unretained(this)));
+        web_ui()->RegisterMessageCallback(
+            "startBangsDownload",
+            base::BindRepeating(&WhisterSettingsHandler::HandleStartBangsDownload,
+                base::Unretained(this)));
+        web_ui()->RegisterMessageCallback(
+            "getBangsDownloadStatus",
+            base::BindRepeating(
+                &WhisterSettingsHandler::HandleGetBangsDownloadStatus,
+                base::Unretained(this)));
     }
 
     void WhisterSettingsHandler::HandleNavigateToUrl(
@@ -252,7 +263,9 @@ namespace whister {
         const bool allowed_internal_page =
             (url.SchemeIs("chrome") &&
              (url.host() == "whister-settings" ||
-              (url.host() == "settings" && url.path() == "/"))) ||
+              url.host() == "password-manager" ||
+              (url.host() == "settings" &&
+               (url.path() == "/" || url.path() == "/importData")))) ||
             (url.SchemeIs("chrome-extension") &&
              url.host() == "hoganoibjngfmjnnniladdmgmkkigmaj" &&
              url.path() == "/dashboard.html") ||
@@ -464,12 +477,16 @@ namespace whister {
     void WhisterSettingsHandler::HandleDetectInstalledBrowsers(
         const base::ListValue& args) {
         AllowJavascript();
+        const base::FilePath own_user_data_dir =
+            Profile::FromWebUI(web_ui())->GetPath().DirName();
         base::ThreadPool::PostTaskAndReplyWithResult(
             FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
-            base::BindOnce([]() {
-                return whister::DetectedBrowsersToValue(
-                    whister::DetectInstalledBrowsers());
-            }),
+            base::BindOnce(
+                [](base::FilePath own_user_data_dir) {
+                    return whister::DetectedBrowsersToValue(
+                        whister::DetectInstalledBrowsers(own_user_data_dir));
+                },
+                own_user_data_dir),
             base::BindOnce(&WhisterSettingsHandler::OnInstalledBrowsersDetected,
                            base::Unretained(this)));
     }
@@ -493,10 +510,10 @@ namespace whister {
         base::ThreadPool::PostTaskAndReplyWithResult(
             FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
             base::BindOnce(
-                [](std::string id) {
+                [](std::string id, base::FilePath own_user_data_dir) {
                     base::DictValue result;
                     const std::vector<whister::DetectedBrowser> browsers =
-                        whister::DetectInstalledBrowsers();
+                        whister::DetectInstalledBrowsers(own_user_data_dir);
                     const whister::DetectedBrowser* browser =
                         whister::FindDetectedBrowser(browsers, id);
                     std::string json;
@@ -511,7 +528,8 @@ namespace whister {
                     result.Set("json", json);
                     return result;
                 },
-                browser_id),
+                browser_id,
+                Profile::FromWebUI(web_ui())->GetPath().DirName()),
             base::BindOnce(
                 [](WhisterSettingsHandler* handler, base::DictValue found) {
                     const std::string* id = found.FindString("id");
@@ -958,5 +976,139 @@ namespace whister {
 
 
 
+
+    void WhisterSettingsHandler::SendBangsDownloadStatus(base::DictValue result) {
+        if (!IsJavascriptAllowed()) {
+            return;
+        }
+        web_ui()->CallJavascriptFunctionUnsafe(
+            "whisterSettings.onBangsDownload", result);
+    }
+
+    void WhisterSettingsHandler::HandleGetBangsDownloadStatus(
+        const base::ListValue& args) {
+        AllowJavascript();
+        if (bangs_download_status_.empty()) {
+            base::DictValue result;
+            const base::FilePath store = whister::BangsStorePath(
+                Profile::FromWebUI(web_ui())->GetPath());
+            std::vector<whister::BangEntry> bangs;
+            if (whister::ReadBangsStore(store, &bangs)) {
+                result.Set("status", "success");
+                result.Set("count", static_cast<int>(bangs.size()));
+                result.Set("message",
+                           "The latest bangs directory is saved for Whister.");
+            } else {
+                result.Set("status", "idle");
+                result.Set("count", whister::kRecordedBangCount);
+                result.Set("message",
+                           "Using the bangs included with this build.");
+            }
+            SendBangsDownloadStatus(std::move(result));
+            return;
+        }
+        SendBangsDownloadStatus(bangs_download_status_.Clone());
+    }
+
+    void WhisterSettingsHandler::HandleStartBangsDownload(
+        const base::ListValue& args) {
+        AllowJavascript();
+        if (bangs_download_running_) {
+            base::DictValue result;
+            result.Set("status", "running");
+            result.Set("message", "Updating bangs…");
+            SendBangsDownloadStatus(std::move(result));
+            return;
+        }
+        bangs_download_running_ = true;
+        bangs_download_status_.Set("status", "running");
+        bangs_download_status_.Set("message", "Updating bangs…");
+
+        auto request = std::make_unique<network::ResourceRequest>();
+        request->url = GURL(whister::kBangsDirectoryUrl);
+        request->method = "GET";
+        request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+        bangs_loader_ = network::SimpleURLLoader::Create(
+            std::move(request),
+            net::DefineNetworkTrafficAnnotation("whister_bangs_directory", R"(
+              semantics {
+                sender: "Whister Bangs Directory"
+                description: "Downloads the public Whister bangs directory."
+                trigger: "The user selects Update bangs on the setup bangs step."
+                data: "No user data. The request retrieves a public JSON file."
+                destination: OTHER
+              }
+              policy {
+                cookies_allowed: NO
+                setting: "This download is initiated by the user."
+                policy_exception_justification:
+                  "The bangs directory is a public file chosen by the user."
+              })"));
+        bangs_loader_->DownloadToString(
+            web_ui()
+                ->GetWebContents()
+                ->GetBrowserContext()
+                ->GetDefaultStoragePartition()
+                ->GetURLLoaderFactoryForBrowserProcess()
+                .get(),
+            base::BindOnce(&WhisterSettingsHandler::OnBangsDownloaded,
+                           base::Unretained(this)),
+            whister::kMaximumBangsDownloadBytes);
+        SendBangsDownloadStatus(bangs_download_status_.Clone());
+    }
+
+    void WhisterSettingsHandler::OnBangsDownloaded(
+        std::optional<std::string> response_body) {
+        bangs_loader_.reset();
+        if (!response_body) {
+            base::DictValue result;
+            result.Set("status", "error");
+            result.Set("message",
+                       "Could not download the bangs directory. You can continue.");
+            FinishBangsDownload(std::move(result));
+            return;
+        }
+
+        const base::FilePath profile_path =
+            Profile::FromWebUI(web_ui())->GetPath();
+        const std::string json = *response_body;
+        base::ThreadPool::PostTaskAndReplyWithResult(
+            FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+            base::BindOnce(
+                [](base::FilePath profile_path, std::string json) {
+                    base::DictValue result;
+                    std::vector<whister::BangEntry> bangs;
+                    std::string error;
+                    if (!whister::ParseAndValidateBangsJson(json, &bangs,
+                                                            &error) ||
+                        !whister::WriteBangsStore(
+                            whister::BangsStorePath(profile_path), bangs)) {
+                        result.Set("status", "error");
+                        result.Set("message",
+                                   error.empty()
+                                       ? "The bangs directory could not be saved."
+                                       : error);
+                        return result;
+                    }
+                    result.Set("status", "success");
+                    result.Set("count", static_cast<int>(bangs.size()));
+                    result.Set(
+                        "message",
+                        "The latest bangs directory was saved for Whister.");
+                    return result;
+                },
+                profile_path, json),
+            base::BindOnce(
+                [](WhisterSettingsHandler* handler, base::DictValue result) {
+                    handler->FinishBangsDownload(std::move(result));
+                },
+                base::Unretained(this)));
+    }
+
+    void WhisterSettingsHandler::FinishBangsDownload(base::DictValue result) {
+        bangs_download_running_ = false;
+        bangs_download_status_ = result.Clone();
+        SendBangsDownloadStatus(std::move(result));
+    }
 
 }  // namespace whister

@@ -16,15 +16,22 @@ namespace whister {
 struct DetectedBrowser {
   std::string id;
   std::string name;
-  // bookmarks: Whister can copy Chromium-format bookmarks after the user asks.
-  // importer: open Whister's built-in import page.
+  // bookmarks: Chromium's importer does not support this browser, so Whister
+  // copies Chromium-format bookmarks after the user asks.
+  // importer: open Whister's built-in import page. Chromium supports Firefox
+  // and Microsoft Edge here.
   std::string import_kind;
   base::FilePath profile_root;
 };
 
-// Checks known profile folders only. Does not read bookmarks, history, or
-// passwords.
-std::vector<DetectedBrowser> DetectInstalledBrowsers();
+// Lists a browser only when its profile folder exists and the executable or
+// Windows App Paths registration is present. Does not read bookmarks, history,
+// or passwords.
+// |own_user_data_dir| is the running browser's user data directory. A matching
+// folder is never listed, including the unbranded Chromium default
+// %LOCALAPPDATA%\Chromium\User Data.
+std::vector<DetectedBrowser> DetectInstalledBrowsers(
+    const base::FilePath& own_user_data_dir);
 
 base::ListValue DetectedBrowsersToValue(
     const std::vector<DetectedBrowser>& browsers);

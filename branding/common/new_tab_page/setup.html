@@ -22,97 +22,138 @@
     </div>
 
     <section class="step hero step-welcome">
-      <img class="welcome-logo" src="whister-setup-logo.png" alt="" width="128" height="126">
-      <p class="eyebrow">Welcome</p>
-      <h1 id="setup-title" tabindex="-1">Welcome to Whister</h1>
-      <p class="lead">A few choices, then you can start browsing. You can change them later in Settings.</p>
+      <div class="step-body">
+        <img class="welcome-logo" src="whister-setup-logo.png" alt="" width="128" height="126">
+        <p class="eyebrow">Welcome</p>
+        <h1 id="setup-title" tabindex="-1">Welcome to Whister</h1>
+        <p class="lead">A few choices, then you can start browsing. You can change them later in Settings.</p>
+      </div>
       <div class="actions"><button class="primary" type="button" data-next>Get started</button></div>
     </section>
 
     <section class="step step-split step-default" hidden>
-      <div class="step-copy">
-        <p class="eyebrow">Default browser</p>
-        <h1 tabindex="-1">Make Whister your default?</h1>
-        <p class="lead">This opens the Default browser setting. Windows may ask you to confirm.</p>
-        <p class="setup-aside">Optional. You can do this later.</p>
-        <a class="secondary-link" href="whister://settings/defaultBrowser" target="_blank">Open settings</a>
-      </div>
-      <div class="step-visual" aria-hidden="true">
-        <svg class="illo" viewBox="0 0 360 260" role="img">
-          <rect x="18" y="22" width="324" height="216" rx="22" fill="#171a28"/>
-          <rect x="18" y="22" width="324" height="42" rx="22" fill="#22263a"/>
-          <circle cx="44" cy="43" r="6" fill="#f87171"/>
-          <circle cx="64" cy="43" r="6" fill="#fbbf24"/>
-          <circle cx="84" cy="43" r="6" fill="#34d399"/>
-          <rect x="108" y="34" width="206" height="18" rx="9" fill="#0d0e15"/>
-          <text x="120" y="47" fill="#93c5fd" font-size="11" font-family="DM Sans, sans-serif">whister://newtab</text>
-          <rect x="42" y="86" width="150" height="14" rx="7" fill="#2a3148"/>
-          <rect x="42" y="112" width="210" height="10" rx="5" fill="#23283c"/>
-          <rect x="42" y="132" width="176" height="10" rx="5" fill="#23283c"/>
-          <image href="whister-setup-logo.png" x="236" y="128" width="78" height="76"/>
-        </svg>
+      <div class="step-body step-split-body">
+        <div class="step-copy">
+          <p class="eyebrow">Default browser</p>
+          <h1 tabindex="-1">Make Whister your default?</h1>
+          <p class="lead">This opens the Default browser setting. Windows may ask you to confirm.</p>
+          <p class="setup-aside">Optional. You can do this later.</p>
+          <a class="secondary-link" href="whister://settings/defaultBrowser" target="_blank">Open settings</a>
+        </div>
+        <div class="step-visual" aria-hidden="true">
+          <svg class="illo" viewBox="0 0 440 320">
+            <defs>
+              <linearGradient id="desk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2744"/><stop offset="1" stop-color="#0d1322"/></linearGradient>
+              <linearGradient id="chromeBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#314066"/><stop offset="1" stop-color="#1c2740"/></linearGradient>
+              <linearGradient id="pageGlow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#243656"/><stop offset="1" stop-color="#141c2e"/></linearGradient>
+              <radialGradient id="logoHalo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#60a5fa" stop-opacity=".45"/><stop offset="1" stop-color="#60a5fa" stop-opacity="0"/></radialGradient>
+              <filter id="winShadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="18" stdDeviation="16" flood-color="#020617" flood-opacity=".45"/></filter>
+              <clipPath id="default-logo"><rect x="318" y="196" width="72" height="70" rx="18"/></clipPath>
+            </defs>
+            <ellipse cx="220" cy="292" rx="158" ry="14" fill="#000" opacity=".28"/>
+            <g filter="url(#winShadow)">
+              <rect x="28" y="22" width="384" height="252" rx="28" fill="url(#desk)" stroke="#4b5d86"/>
+              <path d="M28 52c0-16 13-30 30-30h324c17 0 30 14 30 30v22H28z" fill="url(#chromeBar)"/>
+              <circle cx="56" cy="48" r="6.5" fill="#fb7185"/><circle cx="78" cy="48" r="6.5" fill="#fbbf24"/><circle cx="100" cy="48" r="6.5" fill="#34d399"/>
+              <rect x="124" y="36" width="258" height="24" rx="12" fill="#0b1220"/>
+              <circle cx="142" cy="48" r="5" fill="none" stroke="#7dd3fc" stroke-width="1.6"/>
+              <path d="M146 52l5 5" stroke="#7dd3fc" stroke-width="1.6" stroke-linecap="round"/>
+              <rect x="160" y="44" width="118" height="8" rx="4" fill="#334155"/>
+              <rect x="48" y="90" width="344" height="164" rx="18" fill="url(#pageGlow)"/>
+              <rect x="70" y="112" width="146" height="14" rx="7" fill="#3b82f6"/>
+              <rect x="70" y="138" width="210" height="8" rx="4" fill="#3b4a68"/>
+              <rect x="70" y="156" width="168" height="8" rx="4" fill="#2c3a55"/>
+              <rect x="70" y="184" width="78" height="48" rx="12" fill="#1d3b63"/>
+              <rect x="160" y="184" width="78" height="48" rx="12" fill="#1d3b63"/>
+              <circle cx="354" cy="231" r="46" fill="url(#logoHalo)"/>
+              <image href="whister-setup-logo.png" x="318" y="196" width="72" height="70" clip-path="url(#default-logo)"/>
+            </g>
+          </svg>
+        </div>
       </div>
       <div class="actions"><button class="ghost" type="button" data-back>Back</button><button class="primary" type="button" data-next>Continue</button></div>
     </section>
 
     <section class="step step-search" hidden>
-      <p class="eyebrow">Search</p>
-      <h1 tabindex="-1">Choose a search engine</h1>
-      <p class="lead">Used when you search from the address bar.</p>
-      <div class="engine-tiles" id="engine-tiles" role="group" aria-label="Search engine"></div>
-      <select class="engine visually-hidden" aria-label="Search engine" tabindex="-1"></select>
+      <div class="step-body">
+        <p class="eyebrow">Search</p>
+        <h1 tabindex="-1">Choose a search engine</h1>
+        <p class="lead">Used when you search from the address bar.</p>
+        <div class="engine-tiles" id="engine-tiles" role="group" aria-label="Search engine"></div>
+        <select class="engine visually-hidden" aria-label="Search engine" tabindex="-1"></select>
+      </div>
       <div class="actions"><button class="ghost" type="button" data-back>Back</button><button class="primary" type="button" data-next>Continue</button></div>
     </section>
 
     <section class="step step-split step-import" hidden>
-      <div class="step-visual" aria-hidden="true">
-        <svg class="illo illo-import" viewBox="0 0 360 280" role="img">
-          <g class="flow-browser" transform="translate(18 28)">
-            <rect width="92" height="64" rx="12" fill="#1d4ed8"/>
-            <text x="46" y="38" text-anchor="middle" fill="#fff" font-size="13" font-family="Space Grotesk, sans-serif">Chrome</text>
-          </g>
-          <g class="flow-browser" transform="translate(18 108)">
-            <rect width="92" height="64" rx="12" fill="#ea580c"/>
-            <text x="46" y="38" text-anchor="middle" fill="#fff" font-size="13" font-family="Space Grotesk, sans-serif">Firefox</text>
-          </g>
-          <g class="flow-browser" transform="translate(18 188)">
-            <rect width="92" height="64" rx="12" fill="#7c3aed"/>
-            <text x="46" y="38" text-anchor="middle" fill="#fff" font-size="13" font-family="Space Grotesk, sans-serif">Brave</text>
-          </g>
-          <path class="flow-line" d="M118 60 C170 60, 180 140, 228 140" fill="none" stroke="#93c5fd" stroke-width="2"/>
-          <path class="flow-line" d="M118 140 H228" fill="none" stroke="#c4b5fd" stroke-width="2"/>
-          <path class="flow-line" d="M118 220 C170 220, 180 140, 228 140" fill="none" stroke="#fdba74" stroke-width="2"/>
-          <image href="whister-setup-logo.png" x="236" y="96" width="96" height="94"/>
-        </svg>
-      </div>
-      <div class="step-copy">
-        <p class="eyebrow">Import</p>
-        <h1 tabindex="-1">Bring bookmarks with you</h1>
-        <p class="lead">Whister looks for browsers on this PC. Nothing is read until you choose Import.</p>
-        <div id="browser-detect" class="browser-detect" aria-live="polite">Looking for browsers…</div>
-        <a class="secondary-link" href="whister://settings/importData" target="_blank">Import bookmarks from HTML</a>
+      <div class="step-body step-split-body">
+        <div class="step-visual" aria-hidden="true">
+          <svg class="illo" id="import-scene" viewBox="0 0 420 320">
+            <defs>
+              <clipPath id="import-logo"><rect x="292" y="108" width="92" height="90" rx="22"/></clipPath>
+              <filter id="importShadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="12" stdDeviation="10" flood-color="#000" flood-opacity=".32"/></filter>
+              <radialGradient id="importHalo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#93c5fd" stop-opacity=".35"/><stop offset="1" stop-color="#93c5fd" stop-opacity="0"/></radialGradient>
+            </defs>
+            <ellipse cx="338" cy="168" rx="70" ry="58" fill="url(#importHalo)"/>
+            <g id="import-sources" filter="url(#importShadow)"></g>
+            <g id="import-flows"></g>
+            <image href="whister-setup-logo.png" x="292" y="108" width="92" height="90" clip-path="url(#import-logo)"/>
+          </svg>
+        </div>
+        <div class="step-copy">
+          <p class="eyebrow">Import</p>
+          <h1 tabindex="-1">Bring bookmarks with you</h1>
+          <p class="lead">Whister lists browsers that are installed on this PC. Nothing is read until you choose Import.</p>
+          <div id="browser-detect" class="browser-detect" aria-live="polite">Looking for browsers…</div>
+          <p class="setup-aside">Passwords stay in the other browser unless you move them yourself.</p>
+          <div class="import-links">
+            <button class="secondary-link" id="import-help-open" type="button">How to import passwords and more</button>
+            <a class="secondary-link" href="whister://settings/importData" target="_blank">Import bookmarks from HTML</a>
+          </div>
+        </div>
       </div>
       <div class="actions"><button class="ghost" type="button" data-back>Back</button><button class="primary" type="button" data-next>Continue</button></div>
     </section>
 
     <section class="step step-split step-filters" hidden>
-      <div class="step-copy">
-        <p class="eyebrow">Filter lists</p>
-        <h1 tabindex="-1">Update filter lists</h1>
-        <p class="lead">Download the latest lists, or continue if you are offline.</p>
-        <p class="setup-aside" id="ublock-filter-status" aria-live="polite">Not downloaded yet.</p>
-        <button id="ublock-filter-update" class="secondary-link" type="button">Download</button>
-      </div>
-      <div class="step-visual" aria-hidden="true">
-        <svg class="illo" viewBox="0 0 360 260" role="img">
-          <path d="M180 28 L292 68 V132 C292 188 246 226 180 242 C114 226 68 188 68 132 V68 Z" fill="#12352f" stroke="#2dd4bf" stroke-width="3"/>
-          <rect class="blocked-ad" x="108" y="92" width="144" height="36" rx="8" fill="#1f2937"/>
-          <text x="180" y="115" text-anchor="middle" fill="#94a3b8" font-size="13" font-family="DM Sans, sans-serif">Ad blocked</text>
-          <rect class="blocked-cookie" x="124" y="142" width="112" height="46" rx="10" fill="#1f2937"/>
-          <circle cx="148" cy="165" r="8" fill="#fbbf24"/>
-          <text x="186" y="170" text-anchor="middle" fill="#e2e8f0" font-size="12" font-family="DM Sans, sans-serif">Cookie</text>
-          <path d="M168 168 L214 168" stroke="#f87171" stroke-width="3"/>
-        </svg>
+      <div class="step-body step-split-body">
+        <div class="step-copy">
+          <p class="eyebrow">Filter lists</p>
+          <h1 tabindex="-1">Update filter lists</h1>
+          <p class="lead">Download the latest lists, or continue if you are offline.</p>
+          <p class="setup-aside" id="ublock-filter-status" aria-live="polite">Not downloaded yet.</p>
+          <button id="ublock-filter-update" class="secondary-link" type="button">Download</button>
+        </div>
+        <div class="step-visual shield-scene" id="shield-scene" aria-hidden="true">
+          <svg class="illo shield-illo" viewBox="0 0 440 320">
+            <defs>
+              <radialGradient id="shieldGlow" cx="50%" cy="42%" r="55%"><stop offset="0" stop-color="#5eead4" stop-opacity=".38"/><stop offset="1" stop-color="#042f2e" stop-opacity="0"/></radialGradient>
+              <linearGradient id="shieldFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2dd4bf"/><stop offset=".45" stop-color="#0f766e"/><stop offset="1" stop-color="#083532"/></linearGradient>
+              <linearGradient id="shieldRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ccfbf1"/><stop offset="1" stop-color="#0f766e"/></linearGradient>
+              <linearGradient id="shieldInner" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#134e4a"/><stop offset="1" stop-color="#042f2e"/></linearGradient>
+              <filter id="shieldSoft" x="-25%" y="-25%" width="150%" height="160%"><feDropShadow dx="0" dy="16" stdDeviation="14" flood-color="#022c22" flood-opacity=".5"/></filter>
+            </defs>
+            <ellipse cx="220" cy="292" rx="128" ry="14" fill="#000" opacity=".28"/>
+            <circle class="shield-aura" cx="220" cy="156" r="118" fill="url(#shieldGlow)"/>
+            <g filter="url(#shieldSoft)">
+              <path d="M220 28 L338 74 V146 C338 214 292 258 220 282 C148 258 102 214 102 146 V74 Z" fill="url(#shieldFace)" stroke="url(#shieldRim)" stroke-width="5"/>
+              <path d="M220 50 L314 88 V146 C314 198 278 234 220 254 C162 234 126 198 126 146 V88 Z" fill="url(#shieldInner)" opacity=".92"/>
+              <path d="M220 62 L300 94" fill="none" stroke="#99f6e4" stroke-opacity=".35" stroke-width="2"/>
+              <path d="M176 150 l28 28 62-70" fill="none" stroke="#ccfbf1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+            <circle class="shield-ripple" cx="108" cy="148" r="10" fill="none" stroke="#99f6e4" stroke-width="3"/>
+            <circle class="shield-flash" cx="108" cy="148" r="16" fill="#ecfeff"/>
+          </svg>
+          <div class="cookie-bit cookie-a">
+            <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#f59e0b"/><circle cx="32" cy="32" r="18" fill="#fbbf24"/><circle cx="24" cy="26" r="3" fill="#92400e"/><circle cx="38" cy="24" r="2.4" fill="#92400e"/><circle cx="34" cy="38" r="2.8" fill="#92400e"/><circle cx="22" cy="38" r="2" fill="#b45309"/></svg>
+          </div>
+          <div class="cookie-bit cookie-b">
+            <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="20" fill="#d97706"/><circle cx="32" cy="32" r="16" fill="#f59e0b"/><circle cx="26" cy="28" r="2.6" fill="#78350f"/><circle cx="37" cy="34" r="2.2" fill="#78350f"/><circle cx="30" cy="40" r="1.8" fill="#92400e"/></svg>
+          </div>
+          <div class="cookie-bit cookie-c">
+            <svg viewBox="0 0 72 48"><rect width="72" height="48" rx="12" fill="#132824" stroke="#2dd4bf" stroke-opacity=".4"/><rect x="8" y="10" width="24" height="16" rx="4" fill="#1e3a36"/><circle cx="16" cy="16" r="3" fill="#5eead4"/><rect x="38" y="12" width="24" height="5" rx="2.5" fill="#315e58"/><rect x="38" y="22" width="16" height="5" rx="2.5" fill="#274944"/><path d="M10 36 H62" stroke="#fb7185" stroke-width="3" stroke-linecap="round"/></svg>
+          </div>
+        </div>
       </div>
       <div class="actions">
         <button class="ghost" type="button" data-back>Back</button>
@@ -121,56 +162,114 @@
     </section>
 
     <section class="step step-split step-bangs" hidden>
-      <div class="step-copy">
-        <p class="eyebrow">Bangs</p>
-        <h1 tabindex="-1">Search with a bang</h1>
-        <p class="lead">Bangs are short search shortcuts. The Whister bangs directory lists 9,973 of them, including these defaults.</p>
-        <p class="setup-aside"><code>!yt</code> YouTube · <code>!gh</code> GitHub · <code>!w</code> Wikipedia · <code>!g</code> Google · <code>!r</code> Reddit</p>
-        <a class="secondary-link" href="https://joshhowis2013-ctrl.github.io/whister-bangs-directory/" target="_blank" rel="noreferrer">Open the bangs directory</a>
-      </div>
-      <div class="step-visual" aria-hidden="true">
-        <svg class="illo" viewBox="0 0 360 260" role="img">
-          <rect x="28" y="36" width="304" height="52" rx="16" fill="#171a28"/>
-          <text x="48" y="68" fill="#93c5fd" font-size="18" font-family="Space Grotesk, sans-serif">!yt lofi beats</text>
-          <g class="bang-chip"><rect x="36" y="112" width="88" height="40" rx="12" fill="#1e293b"/><text x="80" y="137" text-anchor="middle" fill="#fff" font-size="14">!yt</text></g>
-          <g class="bang-chip"><rect x="136" y="112" width="88" height="40" rx="12" fill="#1e293b"/><text x="180" y="137" text-anchor="middle" fill="#fff" font-size="14">!gh</text></g>
-          <g class="bang-chip"><rect x="236" y="112" width="88" height="40" rx="12" fill="#1e293b"/><text x="280" y="137" text-anchor="middle" fill="#fff" font-size="14">!w</text></g>
-          <text x="180" y="196" text-anchor="middle" fill="#94a3b8" font-size="13" font-family="DM Sans, sans-serif">YouTube · GitHub · Wikipedia</text>
-        </svg>
+      <div class="step-body step-split-body">
+        <div class="step-copy">
+          <p class="eyebrow">Bangs</p>
+          <h1 tabindex="-1">Search shortcuts are included</h1>
+          <p class="bang-count" aria-live="polite"><span id="bang-count-value">0</span><small>bangs</small></p>
+          <p class="lead">Whister includes bangs such as <code>!yt</code> for YouTube, <code>!gh</code> for GitHub, and <code>!w</code> for Wikipedia.</p>
+          <p class="setup-aside">Update bangs downloads the latest directory. Nothing is fetched unless you choose that.</p>
+          <p class="setup-aside" id="bangs-status" aria-live="polite">Using the bangs included with this build.</p>
+          <div class="import-links">
+            <button id="bangs-download" class="secondary-link" type="button">Update bangs</button>
+            <a class="secondary-link" href="https://joshhowis2013-ctrl.github.io/whister-bangs-directory/" target="_blank" rel="noreferrer">Open the bangs directory</a>
+          </div>
+        </div>
+        <div class="step-visual" aria-hidden="true">
+          <svg class="illo" viewBox="0 0 420 300">
+            <defs>
+              <linearGradient id="bangShell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2c3654"/><stop offset="1" stop-color="#141a2a"/></linearGradient>
+              <filter id="bangShadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="14" stdDeviation="12" flood-color="#000" flood-opacity=".34"/></filter>
+            </defs>
+            <ellipse cx="210" cy="274" rx="140" ry="12" fill="#000" opacity=".24"/>
+            <g filter="url(#bangShadow)">
+              <rect x="34" y="28" width="352" height="232" rx="30" fill="url(#bangShell)" stroke="#4b5d86"/>
+              <rect x="58" y="52" width="304" height="50" rx="18" fill="#0c1220"/>
+              <circle cx="86" cy="77" r="9" fill="none" stroke="#93c5fd" stroke-width="2.2"/>
+              <path d="M93 84l9 9" stroke="#93c5fd" stroke-width="2.2" stroke-linecap="round"/>
+              <rect x="114" y="71" width="86" height="12" rx="6" fill="#334155"/>
+              <g transform="translate(64 132)">
+                <rect width="88" height="92" rx="22" fill="#1b2538"/>
+                <circle cx="44" cy="40" r="22" fill="#ef4444"/>
+                <path d="M38 30l18 10-18 10z" fill="#fff"/>
+                <rect x="24" y="70" width="40" height="8" rx="4" fill="#334155"/>
+              </g>
+              <g transform="translate(166 132)">
+                <rect width="88" height="92" rx="22" fill="#1b2538"/>
+                <path d="M30 54l-12-12 12-12M58 30l12 12-12 12" fill="none" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round"/>
+                <rect x="24" y="70" width="40" height="8" rx="4" fill="#334155"/>
+              </g>
+              <g transform="translate(268 132)">
+                <rect width="88" height="92" rx="22" fill="#1b2538"/>
+                <path d="M28 28h32v40H28z" fill="none" stroke="#fde68a" stroke-width="3"/>
+                <path d="M36 40h16M36 50h16M36 60h10" stroke="#fde68a" stroke-width="2"/>
+                <rect x="24" y="70" width="40" height="8" rx="4" fill="#334155"/>
+              </g>
+            </g>
+          </svg>
+        </div>
       </div>
       <div class="actions"><button class="ghost" type="button" data-back>Back</button><button class="primary" type="button" data-next>Continue</button></div>
     </section>
 
-    <section class="step step-split step-features" hidden>
-      <div class="step-visual" aria-hidden="true">
-        <svg class="illo" viewBox="0 0 360 260" role="img">
-          <rect x="24" y="28" width="200" height="150" rx="18" fill="#171a28"/>
-          <text x="44" y="62" fill="#e2e8f0" font-size="16" font-family="Space Grotesk, sans-serif">Good afternoon</text>
-          <text x="44" y="92" fill="#93c5fd" font-size="22" font-family="Space Grotesk, sans-serif">12:00</text>
-          <rect x="44" y="112" width="150" height="18" rx="9" fill="#0d0e15"/>
-          <rect x="44" y="142" width="42" height="18" rx="6" fill="#2563eb"/>
-          <rect x="244" y="48" width="92" height="92" rx="20" fill="#7f1d1d"/>
-          <text x="290" y="102" text-anchor="middle" fill="#fff" font-size="28" font-family="Space Grotesk, sans-serif">uBO</text>
-          <rect x="244" y="156" width="92" height="64" rx="16" fill="#172554"/>
-          <text x="290" y="194" text-anchor="middle" fill="#bfdbfe" font-size="13" font-family="DM Sans, sans-serif">No metrics</text>
-        </svg>
-      </div>
-      <div class="step-copy">
+    <section class="step step-features" hidden>
+      <div class="step-body">
         <p class="eyebrow">Also in Whister</p>
-        <h1 tabindex="-1">A few things already on</h1>
-        <p class="lead">uBlock Origin is built in. The new tab page has a greeting, clock, weather, bookmarks, and wallpapers. Whister also turns off Chromium’s metrics startup.</p>
+        <h1 tabindex="-1">Already looking out for you</h1>
+        <div class="feature-list">
+          <article class="feature-item">
+            <svg viewBox="0 0 56 56" aria-hidden="true">
+              <defs><linearGradient id="featShield" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fb7185"/><stop offset="1" stop-color="#9f1239"/></linearGradient></defs>
+              <rect width="56" height="56" rx="16" fill="#3f1d24"/>
+              <path d="M28 10l14 6v10c0 9-6 15-14 18-8-3-14-9-14-18V16z" fill="url(#featShield)"/>
+              <path d="M21 28l5 5 10-11" fill="none" stroke="#fff1f2" stroke-width="2.6" stroke-linecap="round"/>
+            </svg>
+            <div><b>Built-in blocking</b><p>Ads and trackers are blocked from the first page you open.</p></div>
+          </article>
+          <article class="feature-item">
+            <svg viewBox="0 0 56 56" aria-hidden="true">
+              <rect width="56" height="56" rx="16" fill="#1e3a5f"/>
+              <circle cx="28" cy="22" r="8" fill="#fde68a"/>
+              <path d="M14 40c4-8 24-8 28 0" fill="none" stroke="#bfdbfe" stroke-width="2.6" stroke-linecap="round"/>
+              <rect x="16" y="44" width="24" height="3" rx="1.5" fill="#93c5fd"/>
+            </svg>
+            <div><b>A new tab that feels like yours</b><p>Greeting, clock, weather, bookmarks, and wallpapers are ready when you open a tab.</p></div>
+          </article>
+          <article class="feature-item">
+            <svg viewBox="0 0 56 56" aria-hidden="true">
+              <rect width="56" height="56" rx="16" fill="#1e293b"/>
+              <rect x="16" y="18" width="24" height="18" rx="4" fill="#94a3b8"/>
+              <path d="M18 40h20" stroke="#64748b" stroke-width="2.2"/>
+              <path d="M17 16l22 22" stroke="#fb7185" stroke-width="2.8" stroke-linecap="round"/>
+            </svg>
+            <div><b>No usage reports</b><p>Whister does not send Chromium usage reports.</p></div>
+          </article>
+        </div>
       </div>
       <div class="actions"><button class="ghost" type="button" data-back>Back</button><button class="primary" type="button" data-next>Continue</button></div>
     </section>
 
     <section class="step finish step-finish" hidden>
-      <img class="welcome-logo" src="whister-setup-logo.png" alt="" width="112" height="110">
-      <p class="eyebrow">Ready</p>
-      <h1 tabindex="-1">You’re ready to browse</h1>
-      <p class="lead">You can change these choices later in Settings.</p>
+      <div class="step-body">
+        <img class="welcome-logo" src="whister-setup-logo.png" alt="" width="112" height="110">
+        <p class="eyebrow">Ready</p>
+        <h1 tabindex="-1">You’re ready to browse</h1>
+        <p class="lead">You can change these choices later in Settings.</p>
+      </div>
       <div class="actions"><button class="ghost" type="button" data-back>Back</button><button id="finish" class="primary" type="button">Start browsing</button></div>
     </section>
   </main>
+
+  <dialog class="setup-dialog" id="import-help" aria-labelledby="import-help-title">
+    <form method="dialog">
+      <h2 id="import-help-title">How to import passwords and more</h2>
+      <p>Whister can copy bookmarks from some browsers. Passwords stay behind unless you export them yourself.</p>
+      <div id="import-help-steps"></div>
+      <p>In Whister, open <a href="chrome://password-manager/settings" data-webui-navigate>Password Manager settings</a>, choose Import passwords, and select the CSV file. The first row should include url, username, and password.</p>
+      <p class="setup-aside">The CSV holds passwords in plain text. Delete it after the import, and empty the Recycle Bin.</p>
+      <div class="dialog-actions"><button class="primary" value="close">Close</button></div>
+    </form>
+  </dialog>
   <script src="settings.js"></script>
 </body>
 </html>

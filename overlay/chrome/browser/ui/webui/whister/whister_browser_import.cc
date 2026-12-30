@@ -18,6 +18,7 @@
 
 #if BUILDFLAG(IS_WIN)
 #include "base/base_paths_win.h"
+#include "base/win/registry.h"
 #endif
 
 namespace whister {
@@ -29,51 +30,111 @@ struct BrowserSpec {
   const char* id;
   const char* name;
   const char* import_kind;
-  int base_key;
-  const wchar_t* relative_path;
+  int profile_base_key;
+  const wchar_t* profile_relative_path;
+  const wchar_t* app_paths_exe;
+  int install_base_key;
+  const wchar_t* install_relative_path;
 };
 
-// Paths are the default Windows profile roots:
-// Chrome and Chromium: Chromium user-data-dir documentation.
-// Edge: %LOCALAPPDATA%\Microsoft\Edge\User Data.
-// Brave: %LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data.
-// Helium: %LOCALAPPDATA%\imput\Helium\User Data.
-// Vivaldi: %LOCALAPPDATA%\Vivaldi\User Data.
-// Opera: %APPDATA%\Opera Software\Opera Stable, and the OperaSoftware spelling
-// used by some Opera builds.
-// Opera GX: %APPDATA%\Opera Software\Opera GX Stable.
-// Firefox: %APPDATA%\Mozilla\Firefox.
+// Profile roots are the default Windows locations. A leftover profile folder
+// is not enough: the matching executable or App Paths registration must exist.
+// Chromium's built-in importer handles Firefox and Edge. Other Chromium-family
+// browsers use Whister's bookmark copy after the user asks.
 constexpr BrowserSpec kBrowsers[] = {
     {"chrome", "Google Chrome", "bookmarks", base::DIR_LOCAL_APP_DATA,
-     L"Google\\Chrome\\User Data"},
+     L"Google\\Chrome\\User Data", L"chrome.exe", base::DIR_PROGRAM_FILES,
+     L"Google\\Chrome\\Application\\chrome.exe"},
+    {"chrome", "Google Chrome", "bookmarks", base::DIR_LOCAL_APP_DATA,
+     L"Google\\Chrome\\User Data", L"chrome.exe", base::DIR_LOCAL_APP_DATA,
+     L"Google\\Chrome\\Application\\chrome.exe"},
     {"chrome-beta", "Google Chrome Beta", "bookmarks", base::DIR_LOCAL_APP_DATA,
-     L"Google\\Chrome Beta\\User Data"},
-    {"chromium", "Chromium", "bookmarks", base::DIR_LOCAL_APP_DATA,
-     L"Chromium\\User Data"},
-    {"edge", "Microsoft Edge", "bookmarks", base::DIR_LOCAL_APP_DATA,
-     L"Microsoft\\Edge\\User Data"},
+     L"Google\\Chrome Beta\\User Data", L"chrome.exe", base::DIR_PROGRAM_FILES,
+     L"Google\\Chrome Beta\\Application\\chrome.exe"},
+    {"edge", "Microsoft Edge", "importer", base::DIR_LOCAL_APP_DATA,
+     L"Microsoft\\Edge\\User Data", L"msedge.exe", base::DIR_PROGRAM_FILESX86,
+     L"Microsoft\\Edge\\Application\\msedge.exe"},
+    {"edge", "Microsoft Edge", "importer", base::DIR_LOCAL_APP_DATA,
+     L"Microsoft\\Edge\\User Data", L"msedge.exe", base::DIR_PROGRAM_FILES,
+     L"Microsoft\\Edge\\Application\\msedge.exe"},
     {"brave", "Brave", "bookmarks", base::DIR_LOCAL_APP_DATA,
-     L"BraveSoftware\\Brave-Browser\\User Data"},
+     L"BraveSoftware\\Brave-Browser\\User Data", L"brave.exe",
+     base::DIR_PROGRAM_FILES, L"BraveSoftware\\Brave-Browser\\Application\\brave.exe"},
+    {"brave", "Brave", "bookmarks", base::DIR_LOCAL_APP_DATA,
+     L"BraveSoftware\\Brave-Browser\\User Data", L"brave.exe",
+     base::DIR_LOCAL_APP_DATA,
+     L"BraveSoftware\\Brave-Browser\\Application\\brave.exe"},
     {"helium", "Helium", "bookmarks", base::DIR_LOCAL_APP_DATA,
-     L"imput\\Helium\\User Data"},
+     L"imput\\Helium\\User Data", L"chrome.exe", base::DIR_LOCAL_APP_DATA,
+     L"imput\\Helium\\Application\\chrome.exe"},
     {"vivaldi", "Vivaldi", "bookmarks", base::DIR_LOCAL_APP_DATA,
-     L"Vivaldi\\User Data"},
+     L"Vivaldi\\User Data", L"vivaldi.exe", base::DIR_LOCAL_APP_DATA,
+     L"Vivaldi\\Application\\vivaldi.exe"},
     {"opera", "Opera", "bookmarks", base::DIR_ROAMING_APP_DATA,
-     L"Opera Software\\Opera Stable"},
+     L"Opera Software\\Opera Stable", L"opera.exe", base::DIR_LOCAL_APP_DATA,
+     L"Programs\\Opera\\opera.exe"},
     {"opera", "Opera", "bookmarks", base::DIR_ROAMING_APP_DATA,
-     L"OperaSoftware\\Opera Stable"},
+     L"OperaSoftware\\Opera Stable", L"opera.exe", base::DIR_LOCAL_APP_DATA,
+     L"Programs\\Opera\\opera.exe"},
     {"opera-gx", "Opera GX", "bookmarks", base::DIR_ROAMING_APP_DATA,
-     L"Opera Software\\Opera GX Stable"},
+     L"Opera Software\\Opera GX Stable", L"opera.exe", base::DIR_LOCAL_APP_DATA,
+     L"Programs\\Opera GX\\opera.exe"},
     {"firefox", "Firefox", "importer", base::DIR_ROAMING_APP_DATA,
-     L"Mozilla\\Firefox"},
+     L"Mozilla\\Firefox", L"firefox.exe", base::DIR_PROGRAM_FILES,
+     L"Mozilla Firefox\\firefox.exe"},
 };
 
-base::FilePath RootFor(const BrowserSpec& spec) {
+base::FilePath PathFromKey(int key, const wchar_t* relative) {
   base::FilePath base;
-  if (!base::PathService::Get(spec.base_key, &base)) {
+  if (!base::PathService::Get(key, &base)) {
     return base::FilePath();
   }
-  return base.Append(spec.relative_path);
+  return relative ? base.Append(relative) : base;
+}
+
+bool AppPathsRegistered(const wchar_t* exe_name) {
+  if (!exe_name) {
+    return false;
+  }
+  const std::wstring key_path =
+      std::wstring(L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\") +
+      exe_name;
+  for (HKEY root : {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE}) {
+    base::win::RegKey key(root, key_path.c_str(), KEY_READ);
+    std::wstring value;
+    if (key.Valid() && key.ReadValue(L"", &value) == ERROR_SUCCESS &&
+        !value.empty() && base::PathExists(base::FilePath(value))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool BrowserBinaryPresent(const BrowserSpec& spec) {
+  const base::FilePath install =
+      PathFromKey(spec.install_base_key, spec.install_relative_path);
+  if (!install.empty() && base::PathExists(install)) {
+    return true;
+  }
+  // Helium ships chrome.exe under its own folder. Do not treat a Chrome App
+  // Paths registration as proof that Helium is installed.
+  if (std::string(spec.id) == "helium") {
+    return false;
+  }
+  return AppPathsRegistered(spec.app_paths_exe);
+}
+
+bool IsOwnUserDataDir(const base::FilePath& root,
+                      const base::FilePath& own_user_data_dir) {
+  if (own_user_data_dir.empty() || root.empty()) {
+    return false;
+  }
+  if (base::FilePath::CompareEqualIgnoreCase(root.value(),
+                                             own_user_data_dir.value())) {
+    return true;
+  }
+  return base::FilePath::CompareEqualIgnoreCase(
+      root.value(), own_user_data_dir.DirName().value());
 }
 
 #endif  // BUILDFLAG(IS_WIN)
@@ -141,7 +202,8 @@ int AddBookmarkNode(bookmarks::BookmarkModel* model,
 
 }  // namespace
 
-std::vector<DetectedBrowser> DetectInstalledBrowsers() {
+std::vector<DetectedBrowser> DetectInstalledBrowsers(
+    const base::FilePath& own_user_data_dir) {
   std::vector<DetectedBrowser> found;
 #if BUILDFLAG(IS_WIN)
   for (const BrowserSpec& spec : kBrowsers) {
@@ -155,8 +217,15 @@ std::vector<DetectedBrowser> DetectInstalledBrowsers() {
     if (already) {
       continue;
     }
-    const base::FilePath root = RootFor(spec);
+    const base::FilePath root =
+        PathFromKey(spec.profile_base_key, spec.profile_relative_path);
     if (root.empty() || !base::DirectoryExists(root)) {
+      continue;
+    }
+    if (IsOwnUserDataDir(root, own_user_data_dir)) {
+      continue;
+    }
+    if (!BrowserBinaryPresent(spec)) {
       continue;
     }
     found.push_back(DetectedBrowser{spec.id, spec.name, spec.import_kind, root});

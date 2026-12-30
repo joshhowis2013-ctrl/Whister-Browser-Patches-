@@ -107,6 +107,24 @@ window.whisterSettings = {
     status.textContent = result.message || (result.ok ? 'Import finished.' : 'Import failed.');
   },
 
+  onBangsDownload(result) {
+    const statusText = document.getElementById('bangs-status');
+    const button = document.getElementById('bangs-download');
+    if (!statusText || !button || !result) return;
+    const status = result.status || 'error';
+    statusText.dataset.state = status;
+    statusText.textContent = result.message || 'Could not update bangs. You can continue.';
+    button.disabled = status === 'running';
+    if (Number.isFinite(result.count)) {
+      window.whisterBangCount = result.count;
+      if (status === 'success' && document.body.dataset.step === '5') {
+        animateBangCount(result.count, false);
+      } else if (document.body.dataset.step === '5') {
+        animateBangCount(result.count, true);
+      }
+    }
+  },
+
   onUBlockFilterListUpdate(result) {
     const statusText = document.getElementById('ublock-filter-status');
     const button = document.getElementById('ublock-filter-update');
@@ -209,11 +227,6 @@ for (const el of controls) {
 sendMessage('getSettings');
 sendMessage('getAboutInfo');
 sendMessage('getSearchEngines');
-if (document.getElementById('browser-detect')) {
-  if (!sendMessage('detectInstalledBrowsers')) {
-    renderDetectedBrowsers(null);
-  }
-}
 if (document.getElementById('engine-tiles') && !(window.chrome && typeof window.chrome.send === 'function')) {
   renderEngineTiles([
     { id: 1, name: 'Google', selected: true },
@@ -266,9 +279,154 @@ if (installUpdateButton) {
 const steps = Array.from(document.querySelectorAll('.step'));
 let currentStep = 0;
 
+const importHelp = {
+  chrome: 'In Chrome, open chrome://password-manager/settings, then Export passwords and Download file.',
+  'chrome-beta': 'In Chrome Beta, open chrome://password-manager/settings, then Export passwords and Download file.',
+  edge: 'In Edge, open Passwords, use the more menu, and choose Export passwords. Bookmarks can come in through Open Import.',
+  brave: 'In Brave, open brave://password-manager/settings, then Export passwords and Download file.',
+  helium: 'Helium uses the Chromium password page. Open its password manager settings and export a CSV.',
+  vivaldi: 'In Vivaldi, open vivaldi://password-manager/settings and export passwords.',
+  opera: 'In Opera, open Settings, Privacy & security, Passwords, then Export passwords.',
+  'opera-gx': 'In Opera GX, open Settings, Privacy & security, Passwords, then Export passwords.',
+  firefox: 'Firefox passwords can come in through Open Import. You can also export them from about:logins if you prefer a CSV.'
+};
+
+function svgNode(name, attrs) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+  return node;
+}
+
+function browserMarkNode(id) {
+  const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  if (id === 'firefox') {
+    group.append(
+      svgNode('circle', { cx: '36', cy: '36', r: '16', fill: '#fff7ed' }),
+      svgNode('path', { d: 'M24 34c4-10 20-12 26-4-6 2-8 8-6 14-8 4-18 2-20-10z', fill: '#ea580c' })
+    );
+    return group;
+  }
+  if (id === 'edge') {
+    group.append(svgNode('path', { d: 'M22 40c8 10 28 8 30-6-8 4-16 2-20-6 8-2 16 2 20 8 2-12-10-22-24-16-6 4-8 12-6 20z', fill: '#fff' }));
+    return group;
+  }
+  if (id === 'brave') {
+    group.append(
+      svgNode('path', { d: 'M36 18l16 9-4 20-12 8-12-8-4-20z', fill: '#fff' }),
+      svgNode('path', { d: 'M36 26l8 5-2 10-6 4-6-4-2-10z', fill: '#6d28d9' })
+    );
+    return group;
+  }
+  if (id === 'opera' || id === 'opera-gx') {
+    group.append(svgNode('ellipse', { cx: '36', cy: '36', rx: '12', ry: '16', fill: 'none', stroke: '#fff', 'stroke-width': '5' }));
+    return group;
+  }
+  if (id === 'vivaldi') {
+    group.append(svgNode('path', { d: 'M22 24h10l4 16 4-16h10L40 50H32z', fill: '#fff' }));
+    return group;
+  }
+  if (id === 'helium') {
+    group.append(
+      svgNode('circle', { cx: '36', cy: '36', r: '14', fill: '#e0f2fe' }),
+      svgNode('circle', { cx: '36', cy: '36', r: '6', fill: '#0369a1' })
+    );
+    return group;
+  }
+  group.append(
+    svgNode('circle', { cx: '36', cy: '36', r: '16', fill: '#fff' }),
+    svgNode('circle', { cx: '36', cy: '36', r: '8', fill: '#1d4ed8' }),
+    svgNode('path', { d: 'M36 20a16 16 0 0 1 14 8H36z', fill: '#ef4444' }),
+    svgNode('path', { d: 'M50 28a16 16 0 0 1-6 22l-8-14z', fill: '#facc15' }),
+    svgNode('path', { d: 'M44 50a16 16 0 0 1-22-8l14-6z', fill: '#22c55e' })
+  );
+  return group;
+}
+
+function renderImportScene(browsers) {
+  const sources = document.getElementById('import-sources');
+  const flows = document.getElementById('import-flows');
+  if (!sources || !flows) return;
+  sources.replaceChildren();
+  flows.replaceChildren();
+  const shown = (browsers || []).slice(0, 3);
+  const colors = {
+    chrome: ['#60a5fa', '#1d4ed8'],
+    'chrome-beta': ['#93c5fd', '#1e40af'],
+    firefox: ['#fb923c', '#c2410c'],
+    brave: ['#c4b5fd', '#6d28d9'],
+    edge: ['#67e8f9', '#0e7490'],
+    helium: ['#7dd3fc', '#0369a1'],
+    vivaldi: ['#fda4af', '#be123c'],
+    opera: ['#fb7185', '#9f1239'],
+    'opera-gx': ['#c084fc', '#6b21a8']
+  };
+  shown.forEach((browser, index) => {
+    const y = shown.length === 1 ? 122 : 28 + index * 94;
+    const pair = colors[browser.id] || ['#94a3b8', '#334155'];
+    const ns = 'http://www.w3.org/2000/svg';
+    const group = document.createElementNS(ns, 'g');
+    group.setAttribute('class', 'flow-browser');
+    const defs = document.createElementNS(ns, 'defs');
+    const gradient = document.createElementNS(ns, 'linearGradient');
+    gradient.setAttribute('id', 'mark-' + index);
+    gradient.setAttribute('x1', '0');
+    gradient.setAttribute('y1', '0');
+    gradient.setAttribute('x2', '1');
+    gradient.setAttribute('y2', '1');
+    const stopA = document.createElementNS(ns, 'stop');
+    stopA.setAttribute('offset', '0');
+    stopA.setAttribute('stop-color', pair[0]);
+    const stopB = document.createElementNS(ns, 'stop');
+    stopB.setAttribute('offset', '1');
+    stopB.setAttribute('stop-color', pair[1]);
+    gradient.append(stopA, stopB);
+    defs.appendChild(gradient);
+    const tile = document.createElementNS(ns, 'rect');
+    tile.setAttribute('x', '24');
+    tile.setAttribute('y', String(y));
+    tile.setAttribute('width', '118');
+    tile.setAttribute('height', '78');
+    tile.setAttribute('rx', '20');
+    tile.setAttribute('fill', 'url(#mark-' + index + ')');
+    const mark = document.createElementNS(ns, 'g');
+    mark.setAttribute('transform', 'translate(24 ' + y + ')');
+    mark.appendChild(browserMarkNode(browser.id));
+    group.append(defs, tile, mark);
+    sources.appendChild(group);
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    const startY = y + 39;
+    path.setAttribute('class', 'flow-line');
+    path.setAttribute('d', `M150 ${startY} C220 ${startY} 230 153 286 153`);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', pair[0]);
+    path.setAttribute('stroke-width', '2.5');
+    path.setAttribute('stroke-linecap', 'round');
+    flows.appendChild(path);
+  });
+}
+
+function fillImportHelp(browsers) {
+  const root = document.getElementById('import-help-steps');
+  if (!root) return;
+  root.replaceChildren();
+  const list = document.createElement('ol');
+  const items = (browsers && browsers.length)
+    ? browsers
+    : [{ id: '', name: 'Your other browser' }];
+  for (const browser of items) {
+    const item = document.createElement('li');
+    item.textContent = (browser.name ? browser.name + ': ' : '') + (importHelp[browser.id] || 'Export passwords to a CSV file from that browser, then import the file in Whister.');
+    list.appendChild(item);
+  }
+  root.appendChild(list);
+}
+
 function renderDetectedBrowsers(browsers) {
   const root = document.getElementById('browser-detect');
   if (!root) return;
+  window.whisterDetectedBrowsers = browsers;
+  renderImportScene(browsers);
+  fillImportHelp(browsers);
   root.replaceChildren();
   const status = document.createElement('p');
   status.id = 'browser-import-status';
@@ -279,7 +437,7 @@ function renderDetectedBrowsers(browsers) {
     return;
   }
   if (!browsers.length) {
-    status.textContent = 'No supported browsers were found. You can import bookmarks from an HTML file.';
+    status.textContent = 'No installed browsers were found. You can import bookmarks from an HTML file.';
     root.appendChild(status);
     return;
   }
@@ -290,9 +448,13 @@ function renderDetectedBrowsers(browsers) {
     const name = document.createElement('b');
     name.textContent = browser.name;
     const detail = document.createElement('small');
-    detail.textContent = browser.importKind === 'importer'
-      ? 'Opens Import for bookmarks, history, and passwords.'
-      : 'Imports bookmarks only. Passwords stay in the other browser.';
+    if (browser.importKind === 'importer') {
+      detail.textContent = browser.id === 'firefox'
+        ? 'Bookmarks, history, and passwords'
+        : 'Bookmarks';
+    } else {
+      detail.textContent = 'Bookmarks';
+    }
     text.append(name, detail);
     const button = document.createElement('button');
     button.type = 'button';
@@ -300,7 +462,9 @@ function renderDetectedBrowsers(browsers) {
     if (browser.importKind === 'importer') {
       button.textContent = 'Open Import';
       button.addEventListener('click', () => {
-        window.open('whister://settings/importData', '_blank');
+        if (!sendMessage('navigateToUrl', ['whister://settings/importData'])) {
+          window.open('whister://settings/importData', '_blank');
+        }
       });
     } else {
       button.textContent = 'Import bookmarks';
@@ -369,6 +533,36 @@ function showStep(index) {
   if (count) {
     count.textContent = `${currentStep + 1} of ${steps.length}`;
   }
+  document.body.classList.toggle('shield-live', currentStep === 4);
+  if (currentStep === 5) {
+    animateBangCount(window.whisterBangCount || 9973, true);
+  }
+}
+
+const bangCountFormatter = new Intl.NumberFormat('en-US');
+let bangCountFrame = 0;
+function animateBangCount(target, fromZero) {
+  const el = document.getElementById('bang-count-value');
+  if (!el || !Number.isFinite(target)) return;
+  window.clearTimeout(bangCountFrame);
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const end = Math.max(0, Math.round(target));
+  if (reduceMotion) {
+    el.textContent = bangCountFormatter.format(end);
+    return;
+  }
+  const startValue = fromZero ? 0 : Number(String(el.textContent).replace(/[^0-9]/g, '')) || 0;
+  const started = performance.now();
+  const duration = 1100;
+  const tick = (now) => {
+    const t = Math.min(1, (now - started) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    const value = Math.round(startValue + (end - startValue) * eased);
+    el.textContent = bangCountFormatter.format(value);
+    if (t < 1) bangCountFrame = window.setTimeout(() => tick(performance.now()), 16);
+  };
+  el.textContent = bangCountFormatter.format(startValue);
+  tick(started);
 }
 
 if (steps.length) {
@@ -441,6 +635,52 @@ if (filterUpdateButton) {
   });
 }
 
+const bangsDownloadButton = document.getElementById('bangs-download');
+if (bangsDownloadButton) {
+  bangsDownloadButton.addEventListener('click', () => {
+    const statusText = document.getElementById('bangs-status');
+    bangsDownloadButton.disabled = true;
+    if (statusText) {
+      statusText.dataset.state = 'running';
+      statusText.textContent = 'Updating bangs…';
+    }
+    if (!sendMessage('startBangsDownload')) {
+      if (statusText) {
+        statusText.dataset.state = 'error';
+        statusText.textContent = 'Bangs updates are available in Whister setup. You can continue.';
+      }
+      bangsDownloadButton.disabled = false;
+    }
+  });
+}
+
+const importHelpOpen = document.getElementById('import-help-open');
+const importHelpDialog = document.getElementById('import-help');
+if (importHelpOpen && importHelpDialog) {
+  fillImportHelp(window.whisterDetectedBrowsers || null);
+  importHelpOpen.addEventListener('click', () => {
+    fillImportHelp(window.whisterDetectedBrowsers || null);
+    if (typeof importHelpDialog.showModal === 'function') {
+      importHelpDialog.showModal();
+    } else {
+      importHelpDialog.setAttribute('open', '');
+    }
+    const close = importHelpDialog.querySelector('button');
+    if (close) close.focus();
+  });
+  importHelpDialog.addEventListener('click', (event) => {
+    if (event.target === importHelpDialog) importHelpDialog.close();
+  });
+  for (const link of importHelpDialog.querySelectorAll('a[data-webui-navigate]')) {
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      if (!sendMessage('navigateToUrl', [link.href])) {
+        window.open(link.href, '_blank');
+      }
+    });
+  }
+}
+
 const finishButton = document.getElementById('finish');
 if (finishButton) {
   finishButton.addEventListener('click', () => {
@@ -485,4 +725,13 @@ if (filter) {
     }
     empty.hidden = anyVisible;
   });
+}
+
+if (document.getElementById('browser-detect')) {
+  if (!sendMessage('detectInstalledBrowsers')) {
+    renderDetectedBrowsers(null);
+  }
+}
+if (document.getElementById('bangs-download')) {
+  sendMessage('getBangsDownloadStatus');
 }

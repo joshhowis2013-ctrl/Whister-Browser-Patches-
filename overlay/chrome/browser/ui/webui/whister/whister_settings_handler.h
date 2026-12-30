@@ -20,6 +20,8 @@
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "url/gurl.h"
 
+#include "chrome/browser/ui/webui/whister/whister_bangs.h"
+
 class KeywordEditorController;
 
 namespace whister {
@@ -49,6 +51,11 @@ class WhisterSettingsHandler : public content::WebUIMessageHandler,
   void HandleGetUBlockFilterListUpdateStatus(const base::ListValue& args);
   void HandleDetectInstalledBrowsers(const base::ListValue& args);
   void HandleImportBrowserBookmarks(const base::ListValue& args);
+  void HandleStartBangsDownload(const base::ListValue& args);
+  void HandleGetBangsDownloadStatus(const base::ListValue& args);
+  void OnBangsDownloaded(std::optional<std::string> response_body);
+  void FinishBangsDownload(base::DictValue result);
+  void SendBangsDownloadStatus(base::DictValue result);
   void OnInstalledBrowsersDetected(base::ListValue browsers);
   void OnBrowserBookmarksRead(std::string browser_id,
                               std::string browser_name,
@@ -113,8 +120,11 @@ class WhisterSettingsHandler : public content::WebUIMessageHandler,
   std::optional<UpdateInfo> available_update_;
   base::FilePath verified_installer_path_;
   std::unique_ptr<network::SimpleURLLoader> url_loader_;
+  std::unique_ptr<network::SimpleURLLoader> bangs_loader_;
   std::unique_ptr<extensions::ScriptExecutor> ublock_script_executor_;
   bool ublock_script_pending_ = false;
+  bool bangs_download_running_ = false;
+  base::DictValue bangs_download_status_;
 };
 
 }  // namespace whister
