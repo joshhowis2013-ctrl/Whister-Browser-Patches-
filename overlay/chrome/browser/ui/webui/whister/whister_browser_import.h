@@ -22,6 +22,11 @@ struct DetectedBrowser {
   // and Microsoft Edge here.
   std::string import_kind;
   base::FilePath profile_root;
+  // Windows executable used to read the installed browser's own icon.
+  base::FilePath executable_path;
+  // PNG data URL extracted from executable_path. Empty when the icon cannot
+  // be read; setup then falls back to the bundled SVG logo.
+  std::string icon_data_url;
 };
 
 // Lists a browser only when its profile folder exists and the executable or

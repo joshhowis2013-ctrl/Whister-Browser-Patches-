@@ -291,55 +291,36 @@ const importHelp = {
   firefox: 'Firefox passwords can come in through Open Import. You can also export them from about:logins if you prefer a CSV.'
 };
 
-function svgNode(name, attrs) {
-  const node = document.createElementNS('http://www.w3.org/2000/svg', name);
-  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
-  return node;
+const browserLogoFiles = {
+  chrome: 'browser-logos/chrome.svg',
+  'chrome-beta': 'browser-logos/chrome.svg',
+  firefox: 'browser-logos/firefox.svg',
+  edge: 'browser-logos/edge.svg',
+  brave: 'browser-logos/brave.svg',
+  helium: 'browser-logos/helium.svg',
+  vivaldi: 'browser-logos/vivaldi.svg',
+  opera: 'browser-logos/opera.svg',
+  'opera-gx': 'browser-logos/opera-gx.svg'
+};
+
+function browserLogoSrc(browser) {
+  const icon = browser && browser.iconDataUrl;
+  if (typeof icon === 'string' && icon.startsWith('data:image/png;base64,')) {
+    return icon;
+  }
+  return browserLogoFiles[browser && browser.id] || '';
 }
 
-function browserMarkNode(id) {
-  const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-  if (id === 'firefox') {
-    group.append(
-      svgNode('circle', { cx: '36', cy: '36', r: '16', fill: '#fff7ed' }),
-      svgNode('path', { d: 'M24 34c4-10 20-12 26-4-6 2-8 8-6 14-8 4-18 2-20-10z', fill: '#ea580c' })
-    );
-    return group;
-  }
-  if (id === 'edge') {
-    group.append(svgNode('path', { d: 'M22 40c8 10 28 8 30-6-8 4-16 2-20-6 8-2 16 2 20 8 2-12-10-22-24-16-6 4-8 12-6 20z', fill: '#fff' }));
-    return group;
-  }
-  if (id === 'brave') {
-    group.append(
-      svgNode('path', { d: 'M36 18l16 9-4 20-12 8-12-8-4-20z', fill: '#fff' }),
-      svgNode('path', { d: 'M36 26l8 5-2 10-6 4-6-4-2-10z', fill: '#6d28d9' })
-    );
-    return group;
-  }
-  if (id === 'opera' || id === 'opera-gx') {
-    group.append(svgNode('ellipse', { cx: '36', cy: '36', rx: '12', ry: '16', fill: 'none', stroke: '#fff', 'stroke-width': '5' }));
-    return group;
-  }
-  if (id === 'vivaldi') {
-    group.append(svgNode('path', { d: 'M22 24h10l4 16 4-16h10L40 50H32z', fill: '#fff' }));
-    return group;
-  }
-  if (id === 'helium') {
-    group.append(
-      svgNode('circle', { cx: '36', cy: '36', r: '14', fill: '#e0f2fe' }),
-      svgNode('circle', { cx: '36', cy: '36', r: '6', fill: '#0369a1' })
-    );
-    return group;
-  }
-  group.append(
-    svgNode('circle', { cx: '36', cy: '36', r: '16', fill: '#fff' }),
-    svgNode('circle', { cx: '36', cy: '36', r: '8', fill: '#1d4ed8' }),
-    svgNode('path', { d: 'M36 20a16 16 0 0 1 14 8H36z', fill: '#ef4444' }),
-    svgNode('path', { d: 'M50 28a16 16 0 0 1-6 22l-8-14z', fill: '#facc15' }),
-    svgNode('path', { d: 'M44 50a16 16 0 0 1-22-8l14-6z', fill: '#22c55e' })
-  );
-  return group;
+function browserLogoImage(browser, className) {
+  const src = browserLogoSrc(browser);
+  if (!src) return null;
+  const image = document.createElement('img');
+  image.className = className;
+  image.src = src;
+  image.alt = '';
+  image.width = 28;
+  image.height = 28;
+  return image;
 }
 
 function renderImportScene(browsers) {
@@ -349,57 +330,34 @@ function renderImportScene(browsers) {
   sources.replaceChildren();
   flows.replaceChildren();
   const shown = (browsers || []).slice(0, 3);
-  const colors = {
-    chrome: ['#60a5fa', '#1d4ed8'],
-    'chrome-beta': ['#93c5fd', '#1e40af'],
-    firefox: ['#fb923c', '#c2410c'],
-    brave: ['#c4b5fd', '#6d28d9'],
-    edge: ['#67e8f9', '#0e7490'],
-    helium: ['#7dd3fc', '#0369a1'],
-    vivaldi: ['#fda4af', '#be123c'],
-    opera: ['#fb7185', '#9f1239'],
-    'opera-gx': ['#c084fc', '#6b21a8']
-  };
+  const size = 58;
   shown.forEach((browser, index) => {
-    const y = shown.length === 1 ? 122 : 28 + index * 94;
-    const pair = colors[browser.id] || ['#94a3b8', '#334155'];
+    const y = shown.length === 1 ? 131 : 34 + index * 90;
+    const x = 42;
     const ns = 'http://www.w3.org/2000/svg';
     const group = document.createElementNS(ns, 'g');
     group.setAttribute('class', 'flow-browser');
-    const defs = document.createElementNS(ns, 'defs');
-    const gradient = document.createElementNS(ns, 'linearGradient');
-    gradient.setAttribute('id', 'mark-' + index);
-    gradient.setAttribute('x1', '0');
-    gradient.setAttribute('y1', '0');
-    gradient.setAttribute('x2', '1');
-    gradient.setAttribute('y2', '1');
-    const stopA = document.createElementNS(ns, 'stop');
-    stopA.setAttribute('offset', '0');
-    stopA.setAttribute('stop-color', pair[0]);
-    const stopB = document.createElementNS(ns, 'stop');
-    stopB.setAttribute('offset', '1');
-    stopB.setAttribute('stop-color', pair[1]);
-    gradient.append(stopA, stopB);
-    defs.appendChild(gradient);
-    const tile = document.createElementNS(ns, 'rect');
-    tile.setAttribute('x', '24');
-    tile.setAttribute('y', String(y));
-    tile.setAttribute('width', '118');
-    tile.setAttribute('height', '78');
-    tile.setAttribute('rx', '20');
-    tile.setAttribute('fill', 'url(#mark-' + index + ')');
-    const mark = document.createElementNS(ns, 'g');
-    mark.setAttribute('transform', 'translate(24 ' + y + ')');
-    mark.appendChild(browserMarkNode(browser.id));
-    group.append(defs, tile, mark);
+    const src = browserLogoSrc(browser);
+    if (src) {
+      const image = document.createElementNS(ns, 'image');
+      image.setAttribute('href', src);
+      image.setAttribute('x', String(x));
+      image.setAttribute('y', String(y));
+      image.setAttribute('width', String(size));
+      image.setAttribute('height', String(size));
+      image.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      group.appendChild(image);
+    }
     sources.appendChild(group);
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    const startY = y + 39;
+    const path = document.createElementNS(ns, 'path');
+    const startX = x + size + 10;
+    const startY = y + size / 2;
     path.setAttribute('class', 'flow-line');
-    path.setAttribute('d', `M150 ${startY} C220 ${startY} 230 153 286 153`);
+    path.setAttribute('d', `M${startX} ${startY} C${startX + 62} ${startY} 236 153 286 153`);
     path.setAttribute('fill', 'none');
-    path.setAttribute('stroke', pair[0]);
-    path.setAttribute('stroke-width', '2.5');
+    path.setAttribute('stroke', '#7dd3fc');
+    path.setAttribute('stroke-opacity', '.72');
+    path.setAttribute('stroke-width', '2');
     path.setAttribute('stroke-linecap', 'round');
     flows.appendChild(path);
   });
@@ -444,6 +402,7 @@ function renderDetectedBrowsers(browsers) {
   for (const browser of browsers) {
     const row = document.createElement('div');
     row.className = 'browser-row';
+    const logo = browserLogoImage(browser, 'browser-logo');
     const text = document.createElement('span');
     const name = document.createElement('b');
     name.textContent = browser.name;
@@ -477,6 +436,7 @@ function renderDetectedBrowsers(browsers) {
         }
       });
     }
+    if (logo) row.append(logo);
     row.append(text, button);
     root.appendChild(row);
   }

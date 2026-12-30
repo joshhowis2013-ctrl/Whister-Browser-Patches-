@@ -31,7 +31,9 @@ source_set("whister") {
     "//url",
     "//services/network/public/cpp",
     "//services/network/public/mojom",
+    "//skia",
     "//ui/base",
+    "//ui/gfx",
     "//v8:v8_version",
   ]
 }

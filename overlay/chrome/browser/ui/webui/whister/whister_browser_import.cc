@@ -3,11 +3,14 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
+#include "base/base64.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/json/json_reader.h"
+#include "base/memory/ref_counted_memory.h"
 #include "base/path_service.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
@@ -17,8 +20,13 @@
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_WIN)
+#include <shellapi.h>
+
 #include "base/base_paths_win.h"
 #include "base/win/registry.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/gfx/image/image.h"
+#include "ui/gfx/win/icon_util.h"
 #endif
 
 namespace whister {
@@ -92,9 +100,9 @@ base::FilePath PathFromKey(int key, const wchar_t* relative) {
   return relative ? base.Append(relative) : base;
 }
 
-bool AppPathsRegistered(const wchar_t* exe_name) {
+base::FilePath AppPathsExecutable(const wchar_t* exe_name) {
   if (!exe_name) {
-    return false;
+    return base::FilePath();
   }
   const std::wstring key_path =
       std::wstring(L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\") +
@@ -103,25 +111,50 @@ bool AppPathsRegistered(const wchar_t* exe_name) {
     base::win::RegKey key(root, key_path.c_str(), KEY_READ);
     std::wstring value;
     if (key.Valid() && key.ReadValue(L"", &value) == ERROR_SUCCESS &&
-        !value.empty() && base::PathExists(base::FilePath(value))) {
-      return true;
+        !value.empty()) {
+      const base::FilePath path(value);
+      if (base::PathExists(path)) {
+        return path;
+      }
     }
   }
-  return false;
+  return base::FilePath();
 }
 
-bool BrowserBinaryPresent(const BrowserSpec& spec) {
+base::FilePath BrowserExecutablePath(const BrowserSpec& spec) {
   const base::FilePath install =
       PathFromKey(spec.install_base_key, spec.install_relative_path);
   if (!install.empty() && base::PathExists(install)) {
-    return true;
+    return install;
   }
   // Helium ships chrome.exe under its own folder. Do not treat a Chrome App
   // Paths registration as proof that Helium is installed.
   if (std::string(spec.id) == "helium") {
-    return false;
+    return base::FilePath();
   }
-  return AppPathsRegistered(spec.app_paths_exe);
+  return AppPathsExecutable(spec.app_paths_exe);
+}
+
+std::string IconDataUrlFromExecutable(const base::FilePath& executable) {
+  if (executable.empty()) {
+    return std::string();
+  }
+  HICON icon = nullptr;
+  if (ExtractIconExW(executable.value().c_str(), 0, &icon, nullptr, 1) == 0 ||
+      !icon) {
+    return std::string();
+  }
+  const SkBitmap bitmap = IconUtil::CreateSkBitmapFromHICON(icon);
+  DestroyIcon(icon);
+  if (bitmap.isNull()) {
+    return std::string();
+  }
+  const scoped_refptr<base::RefCountedMemory> png =
+      gfx::Image::CreateFrom1xBitmap(bitmap).As1xPNGBytes();
+  if (!png || png->size() == 0) {
+    return std::string();
+  }
+  return std::string("data:image/png;base64,") + base::Base64Encode(*png);
 }
 
 bool IsOwnUserDataDir(const base::FilePath& root,
@@ -225,10 +258,14 @@ std::vector<DetectedBrowser> DetectInstalledBrowsers(
     if (IsOwnUserDataDir(root, own_user_data_dir)) {
       continue;
     }
-    if (!BrowserBinaryPresent(spec)) {
+    const base::FilePath executable = BrowserExecutablePath(spec);
+    if (executable.empty()) {
       continue;
     }
-    found.push_back(DetectedBrowser{spec.id, spec.name, spec.import_kind, root});
+    DetectedBrowser browser{spec.id, spec.name, spec.import_kind, root};
+    browser.executable_path = executable;
+    browser.icon_data_url = IconDataUrlFromExecutable(executable);
+    found.push_back(std::move(browser));
   }
 #endif
   return found;
@@ -242,6 +279,9 @@ base::ListValue DetectedBrowsersToValue(
     entry.Set("id", browser.id);
     entry.Set("name", browser.name);
     entry.Set("importKind", browser.import_kind);
+    if (!browser.icon_data_url.empty()) {
+      entry.Set("iconDataUrl", browser.icon_data_url);
+    }
     list.Append(std::move(entry));
   }
   return list;

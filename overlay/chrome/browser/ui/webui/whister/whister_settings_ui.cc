@@ -22,14 +22,30 @@ void AddSource(content::WebUI* web_ui, const char* host, int html_id) {
   source->AddResourcePath("whister-logo.png", IDR_WHISTER_NEW_TAB_LOGO);
   if (html_id == IDR_WHISTER_SETUP_HTML) {
     source->AddResourcePath("whister-setup-logo.png", IDR_WHISTER_SETUP_LOGO);
+    source->AddResourcePath("browser-logos/chrome.svg",
+                            IDR_WHISTER_SETUP_BROWSER_CHROME);
+    source->AddResourcePath("browser-logos/firefox.svg",
+                            IDR_WHISTER_SETUP_BROWSER_FIREFOX);
+    source->AddResourcePath("browser-logos/edge.svg",
+                            IDR_WHISTER_SETUP_BROWSER_EDGE);
+    source->AddResourcePath("browser-logos/brave.svg",
+                            IDR_WHISTER_SETUP_BROWSER_BRAVE);
+    source->AddResourcePath("browser-logos/helium.svg",
+                            IDR_WHISTER_SETUP_BROWSER_HELIUM);
+    source->AddResourcePath("browser-logos/vivaldi.svg",
+                            IDR_WHISTER_SETUP_BROWSER_VIVALDI);
+    source->AddResourcePath("browser-logos/opera.svg",
+                            IDR_WHISTER_SETUP_BROWSER_OPERA);
+    source->AddResourcePath("browser-logos/opera-gx.svg",
+                            IDR_WHISTER_SETUP_BROWSER_OPERA_GX);
     source->AddResourcePath("fonts/dm-sans-latin.woff2",
                             IDR_WHISTER_SETUP_FONT_DM_SANS);
     source->AddResourcePath("fonts/space-grotesk-latin.woff2",
                             IDR_WHISTER_SETUP_FONT_SPACE_GROTESK);
-    // Setup is a chrome:// WebUI page. Keep images and fonts on this origin
-    // so the bundled logo and OFL fonts load offline.
+    // Setup is a chrome:// WebUI page. Keep bundled logos and fonts on this
+    // origin. data: is allowed only so a Windows executable icon can be shown.
     source->OverrideContentSecurityPolicy(
-        network::mojom::CSPDirectiveName::ImgSrc, "img-src 'self';");
+        network::mojom::CSPDirectiveName::ImgSrc, "img-src 'self' data:;");
     source->OverrideContentSecurityPolicy(
         network::mojom::CSPDirectiveName::FontSrc, "font-src 'self';");
   }
