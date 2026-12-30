@@ -70,6 +70,10 @@ On current `master`, version overrides exist for:
   `theme_stock_settings.patch`, `whister_ubo.patch`
 - `patches/160.0.8171.0/`: `degoogle_missing_api_keys_infobar.patch`,
   `degoogle_stock_settings.patch`
+- `patches/160.0.8195.45/`: `degoogle_missing_api_keys_infobar.patch`,
+  `degoogle_stock_settings.patch`
+- `patches/161.0.8219.4/`: `degoogle_missing_api_keys_infobar.patch`,
+  `degoogle_stock_settings.patch`
 
 Enabled patches, in the order `update_and_build.ps1` and
 `.github/scripts/check-chromium-patches.ps1` apply them:

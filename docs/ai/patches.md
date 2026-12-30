@@ -14,9 +14,11 @@ repository. Overlay C++ that the build copies into Chromium belongs in
    apply it, insert its filename into the enabled lists. Deferred files can
    exist without being applied.
 
-Current override directories are `patches/158.0.8127.37/` and
-`patches/160.0.8171.0/`. `validate.yml` currently requires
-`degoogle_stock_settings.patch` in both of those directories.
+Current override directories are `patches/158.0.8127.37/`,
+`patches/160.0.8171.0/`, `patches/160.0.8195.45/`, and
+`patches/161.0.8219.4/`. Lookup uses the full Chromium tag, so
+`160.0.8171.0` and `160.0.8195.45` stay distinct. `validate.yml` currently
+requires `degoogle_stock_settings.patch` in the two pinned directories.
 
 ## Write the patch
 
