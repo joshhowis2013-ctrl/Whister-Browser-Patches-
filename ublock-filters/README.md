@@ -1,9 +1,16 @@
 # Whister uBlock filters
 
-Cloudflare Worker static assets for `ublock-filters.whisterbrowser.com`.
+Cloudflare Worker for `ublock-filters.whisterbrowser.com`.
 The custom domain already exists. Deploy only after this folder is on `master`.
 
+The Worker keeps the original Whister lists as static assets and mirrors a
+fixed set of uBlock Origin lists from their upstream hosts. It is not an open
+proxy: only the paths in `lists.json` and `.txt` files under `/filters/` and
+`/thirdparties/` are fetched, and only from the matching upstream directory.
+
 ## Published files
+
+Whister lists, unchanged:
 
 - `https://ublock-filters.whisterbrowser.com/cookie-notices.txt`
 - `https://ublock-filters.whisterbrowser.com/browser-nags.txt`
@@ -13,10 +20,50 @@ Fallback copies of the same files on `master`:
 - `https://raw.githubusercontent.com/joshhowis2013-ctrl/Whister-Browser-Patches-/master/ublock-filters/public/cookie-notices.txt`
 - `https://raw.githubusercontent.com/joshhowis2013-ctrl/Whister-Browser-Patches-/master/ublock-filters/public/browser-nags.txt`
 
-`public/` contains only the list files, `_headers`, and `.assetsignore`.
+Mirrored lists, including the `!#include` files those lists load from the same
+directory:
+
+- `https://ublock-filters.whisterbrowser.com/filters/filters.txt`
+- `https://ublock-filters.whisterbrowser.com/filters/privacy.txt`
+- `https://ublock-filters.whisterbrowser.com/filters/badware.txt`
+- `https://ublock-filters.whisterbrowser.com/filters/quick-fixes.txt`
+- `https://ublock-filters.whisterbrowser.com/filters/unbreak.txt`
+- `https://ublock-filters.whisterbrowser.com/filters/annoyances.txt`
+- `https://ublock-filters.whisterbrowser.com/filters/annoyances-cookies.txt`
+- `https://ublock-filters.whisterbrowser.com/filters/experimental.txt`
+- `https://ublock-filters.whisterbrowser.com/filters/privacy-removeparam.txt`
+- `https://ublock-filters.whisterbrowser.com/thirdparties/easylist.txt`
+- `https://ublock-filters.whisterbrowser.com/thirdparties/easyprivacy.txt`
+- `https://ublock-filters.whisterbrowser.com/thirdparties/easylist-cookies.txt`
+- `https://ublock-filters.whisterbrowser.com/thirdparties/easylist-annoyances.txt`
+- `https://ublock-filters.whisterbrowser.com/thirdparties/easylist-newsletters.txt`
+- `https://ublock-filters.whisterbrowser.com/thirdparties/easylist-notifications.txt`
+- `https://ublock-filters.whisterbrowser.com/thirdparties/easylist-ai.txt`
+- `https://ublock-filters.whisterbrowser.com/thirdparties/easylist-chat.txt`
+- `https://ublock-filters.whisterbrowser.com/thirdparties/easylist-social.txt`
+- `https://ublock-filters.whisterbrowser.com/thirdparties/urlhaus-filter-online.txt`
+- `https://ublock-filters.whisterbrowser.com/thirdparties/phishing-filter-agh.txt`
+- `https://ublock-filters.whisterbrowser.com/thirdparties/peter-lowe-hosts.txt`
+
+`GET /` returns a plain-text index of those URLs, sources, and licenses.
+
+## Freshness
+
+The Worker fetches each mirrored list from its upstream URL and caches the
+response for one hour. The original list bytes, including license and
+attribution headers, are returned unchanged. A committed snapshot is not
+stored in git.
+
+uBlock Origin resolves `!#include` relative to the parent list URL. Hosting
+the uAssets files under `/filters/` keeps those includes on this host.
+
+Bundled uBlock Origin still downloads stock lists from the official upstream
+and CDN URLs. Those sources stay in place so list trust, differential updates,
+and `assets.json` refreshes keep working.
 
 ## Local check
 
 ```powershell
 python ..\scripts\validate_whister_filters.py
+npx wrangler deploy --dry-run
 ```

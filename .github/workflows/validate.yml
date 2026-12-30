@@ -40,6 +40,8 @@ jobs:
           test -f third_party/uBlockOrigin/platform/chromium/manifest.json
           test -f scripts/validate_whister_filters.py
           test -f ublock-filters/wrangler.jsonc
+          test -f ublock-filters/index.js
+          test -f ublock-filters/lists.json
           test -f ublock-filters/public/cookie-notices.txt
           test -f ublock-filters/public/browser-nags.txt
           test -f ublock-filters/public/_headers
@@ -65,6 +67,7 @@ jobs:
           set -euo pipefail
           python -m json.tool third_party/uBlockOrigin/platform/chromium/manifest.json >/dev/null
           python -m json.tool third_party/uBlockOrigin/assets/assets.json >/dev/null
+          python -m json.tool ublock-filters/lists.json >/dev/null
 
       - name: Validate Whister filter lists
         shell: bash

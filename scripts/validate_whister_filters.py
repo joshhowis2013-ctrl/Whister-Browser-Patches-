@@ -14,9 +14,37 @@ PUBLIC_DIR = WORKER_DIR / "public"
 BUNDLED_DIR = REPO_ROOT / "third_party" / "uBlockOrigin" / "assets" / "whister"
 ASSETS_JSON = REPO_ROOT / "third_party" / "uBlockOrigin" / "assets" / "assets.json"
 ASSETS_JS = REPO_ROOT / "third_party" / "uBlockOrigin" / "src" / "js" / "assets.js"
+STORAGE_JS = REPO_ROOT / "third_party" / "uBlockOrigin" / "src" / "js" / "storage.js"
 LIST_FILES = ("cookie-notices.txt", "browser-nags.txt")
 REQUIRED_HEADERS = ("Title", "Expires", "Version", "Homepage")
 ALLOWED_PUBLIC_FILES = {"_headers", ".assetsignore", *LIST_FILES}
+WORKER_FILES = ("index.js", "lists.json", "wrangler.jsonc", "README.md")
+SAFE_MIRROR_PATH = re.compile(
+    r"^/(filters|thirdparties)/[A-Za-z0-9][A-Za-z0-9._-]*\.txt$"
+)
+ALLOWED_UPSTREAM_PREFIXES = (
+    "https://ublockorigin.github.io/uAssets/filters/",
+    "https://ublockorigin.github.io/uAssets/thirdparties/",
+    "https://malware-filter.gitlab.io/urlhaus-filter/",
+    "https://malware-filter.gitlab.io/phishing-filter/",
+    "https://pgl.yoyo.org/adservers/serverlist.php?",
+)
+REQUIRED_MIRROR_LISTS = (
+    "ublock-annoyances",
+    "easylist-annoyances",
+    "easylist-newsletters",
+    "easylist-notifications",
+    "fanboy-ai-suggestions",
+    "adguard-spyware-url",
+)
+FORBIDDEN_DEFAULT_LISTS = (
+    "ublock-experimental",
+    "fanboy-social",
+    "adguard-social",
+    "easylist-chat",
+    "fanboy-thirdparty_social",
+    "dpollock-0",
+)
 WHISTER_HOST = re.compile(r"whisterbrowser\.com", re.IGNORECASE)
 HEADER_RE = re.compile(r"^!\s*([A-Za-z][A-Za-z0-9_-]*):\s*(.+?)\s*$")
 EXPECTED_RESPONSE_HEADERS = (
@@ -121,14 +149,26 @@ def validate_worker_layout() -> None:
     config = json.loads(wrangler_path.read_text(encoding="utf-8"))
     if config.get("name") != "ublock-filters":
         fail("wrangler.jsonc name must be ublock-filters")
+    if config.get("main") != "./index.js":
+        fail("wrangler.jsonc main must be ./index.js")
     if config.get("workers_dev") is not False or config.get("preview_urls") is not False:
         fail("wrangler.jsonc must disable workers.dev and preview URLs")
     routes = config.get("routes") or []
     if routes != [{"pattern": "ublock-filters.whisterbrowser.com", "custom_domain": True}]:
         fail("wrangler.jsonc must use the ublock-filters.whisterbrowser.com custom domain")
     assets = config.get("assets") or {}
-    if assets.get("directory") != "./public/" or assets.get("not_found_handling") != "none":
-        fail("wrangler.jsonc assets directory must be ./public/ with not_found_handling none")
+    if (
+        assets.get("directory") != "./public/"
+        or assets.get("not_found_handling") != "none"
+        or assets.get("binding") != "ASSETS"
+    ):
+        fail(
+            "wrangler.jsonc assets must use ./public/, ASSETS, and not_found_handling none"
+        )
+
+    for name in WORKER_FILES:
+        if not (WORKER_DIR / name).is_file():
+            fail(f"Missing Worker file: ublock-filters/{name}")
 
     public_files = {path.name for path in PUBLIC_DIR.iterdir() if path.is_file()}
     extra = public_files - ALLOWED_PUBLIC_FILES
@@ -148,6 +188,110 @@ def validate_worker_layout() -> None:
     ignore_text = (PUBLIC_DIR / ".assetsignore").read_text(encoding="utf-8").strip()
     if ignore_text != ".*":
         fail(".assetsignore must contain only .*")
+
+
+def resolve_upstream(pathname: str, catalog: dict) -> str | None:
+    if ".." in pathname or "//" in pathname:
+        return None
+    files = catalog.get("files") or {}
+    if pathname in files:
+        return files[pathname]
+    match = SAFE_MIRROR_PATH.match(pathname)
+    if not match:
+        return None
+    directory = (catalog.get("directories") or {}).get(match.group(1))
+    if not directory:
+        return None
+    return directory + pathname.rsplit("/", 1)[-1]
+
+
+def validate_mirror_catalog() -> None:
+    catalog_path = WORKER_DIR / "lists.json"
+    worker_path = WORKER_DIR / "index.js"
+    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    worker = worker_path.read_text(encoding="utf-8")
+
+    if catalog.get("cacheTtlSeconds") != 3600:
+        fail("lists.json cacheTtlSeconds must be 3600")
+    directories = catalog.get("directories") or {}
+    if directories != {
+        "filters": "https://ublockorigin.github.io/uAssets/filters/",
+        "thirdparties": "https://ublockorigin.github.io/uAssets/thirdparties/",
+    }:
+        fail("lists.json directories must mirror the uAssets filters and thirdparties trees")
+
+    files = catalog.get("files") or {}
+    for path, upstream in files.items():
+        if not SAFE_MIRROR_PATH.match(path) and path not in {
+            "/thirdparties/urlhaus-filter-online.txt",
+            "/thirdparties/phishing-filter-agh.txt",
+            "/thirdparties/peter-lowe-hosts.txt",
+        }:
+            fail(f"Unexpected mirrored path: {path}")
+        if not any(str(upstream).startswith(prefix) for prefix in ALLOWED_UPSTREAM_PREFIXES):
+            fail(f"{path}: upstream is not on the allowlist")
+
+    published = catalog.get("published") or []
+    if len(published) < 20:
+        fail("lists.json must publish the uAssets and default third-party lists")
+    for entry in published:
+        path = entry.get("path")
+        source = entry.get("source")
+        license_url = entry.get("license")
+        if not path or not source or not license_url or not entry.get("title"):
+            fail("each published list needs path, title, source, and license")
+        resolved = resolve_upstream(path, catalog)
+        if resolved != source and not (
+            path in files and files[path] == source
+        ):
+            fail(f"{path}: published source must match the Worker upstream")
+        if "ublock-filters.whisterbrowser.com" in source:
+            fail(f"{path}: source must stay on the official upstream")
+
+    for path in catalog.get("includeFiles") or []:
+        if resolve_upstream(path, catalog) is None:
+            fail(f"include file is not served by the mirror: {path}")
+
+    for blocked in (
+        "/filters/../cookie-notices.txt",
+        "/proxy?url=https://example.com/",
+        "https://example.com/filters.txt",
+        "/filters/filters.txt/../../etc/passwd",
+    ):
+        if resolve_upstream(blocked, catalog) is not None:
+            fail(f"mirror resolved a forbidden path: {blocked}")
+
+    if "searchParams.get(\"url\")" in worker or "searchParams.get('url')" in worker:
+        fail("index.js must not proxy a caller-supplied URL")
+    if re.search(r"await fetch\(\s*(request|url)\b", worker):
+        fail("index.js must not fetch the incoming request URL")
+    if "resolveUpstream" not in worker or "lists.json" not in worker:
+        fail("index.js must resolve upstreams from lists.json")
+    if "cookie-notices.txt" not in worker or "browser-nags.txt" not in worker:
+        fail("index.js must keep the original Whister list URLs")
+
+
+def validate_default_lists() -> None:
+    storage = STORAGE_JS.read_text(encoding="utf-8")
+    assets = json.loads(ASSETS_JSON.read_text(encoding="utf-8"))
+    if "whisterAnnoyanceFilterListsApplied" not in storage:
+        fail("storage.js must record the annoyance-list default generation")
+    if "whisterSelectionMatchesPreviousDefaults" not in storage:
+        fail("storage.js must leave customized selections unchanged")
+    for key in REQUIRED_MIRROR_LISTS:
+        if key not in storage:
+            fail(f"storage.js must enable {key} by default")
+        if key not in assets:
+            fail(f"assets.json is missing {key}")
+    for key in FORBIDDEN_DEFAULT_LISTS:
+        if f"'{key}'" in storage:
+            fail(f"storage.js must not enable high-breakage list {key} by default")
+    for url in (
+        "https://ublock-filters.whisterbrowser.com/cookie-notices.txt",
+        "https://ublock-filters.whisterbrowser.com/browser-nags.txt",
+    ):
+        if url not in ASSETS_JS.read_text(encoding="utf-8"):
+            fail(f"assets.js is missing {url}")
 
 
 def validate_content_urls() -> None:
@@ -173,6 +317,8 @@ def validate_content_urls() -> None:
 
 def main() -> int:
     validate_worker_layout()
+    validate_mirror_catalog()
+    validate_default_lists()
     validate_content_urls()
 
     for name in LIST_FILES:
