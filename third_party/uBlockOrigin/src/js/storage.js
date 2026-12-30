@@ -459,11 +459,24 @@ const WHISTER_DEFAULT_LISTS = [
     'whister-cookie-notices',
     'whister-browser-nags',
 ];
+const WHISTER_ANNOYANCE_LISTS = [
+    'ublock-annoyances',
+    'easylist-annoyances',
+    'easylist-newsletters',
+    'easylist-notifications',
+    'fanboy-ai-suggestions',
+    'adguard-spyware-url',
+];
+const WHISTER_PREVIOUS_DEFAULT_LISTS =
+    WHISTER_COOKIE_NOTICE_LISTS.concat(WHISTER_DEFAULT_LISTS);
+const WHISTER_PREFERRED_DEFAULT_LISTS =
+    WHISTER_PREVIOUS_DEFAULT_LISTS.concat(WHISTER_ANNOYANCE_LISTS);
 const WHISTER_DEFAULTS_FLAG = 'whisterDefaultFilterListsApplied';
+const WHISTER_ANNOYANCE_FLAG = 'whisterAnnoyanceFilterListsApplied';
 
 µb.whisterPreferredDefaultLists = function(lists) {
     const selected = [];
-    for ( const key of WHISTER_COOKIE_NOTICE_LISTS.concat(WHISTER_DEFAULT_LISTS) ) {
+    for ( const key of WHISTER_PREFERRED_DEFAULT_LISTS ) {
         if ( lists[key] instanceof Object ) {
             selected.push(key);
         }
@@ -471,23 +484,24 @@ const WHISTER_DEFAULTS_FLAG = 'whisterDefaultFilterListsApplied';
     return selected;
 };
 
-µb.whisterAddPreferredDefaultLists = function(selected, lists) {
+µb.whisterAddPreferredDefaultLists = function(selected, lists, keys) {
     const next = selected.slice();
-    for ( const key of this.whisterPreferredDefaultLists(lists) ) {
-        if ( next.includes(key) === false ) {
+    const wanted = Array.isArray(keys)
+        ? keys
+        : this.whisterPreferredDefaultLists(lists);
+    for ( const key of wanted ) {
+        if ( lists[key] instanceof Object && next.includes(key) === false ) {
             next.push(key);
         }
     }
     return next;
 };
 
-µb.whisterSelectionMatchesStockDefaults = function(selected, lists) {
+µb.whisterSelectionMatchesDefaults = function(selected, lists, extraKeys) {
     const stock = new Set(this.autoSelectRegionalFilterLists(lists));
-    for ( const key of WHISTER_COOKIE_NOTICE_LISTS.concat(WHISTER_DEFAULT_LISTS) ) {
-        stock.delete(key);
-    }
     const current = new Set(selected);
-    for ( const key of WHISTER_COOKIE_NOTICE_LISTS.concat(WHISTER_DEFAULT_LISTS) ) {
+    for ( const key of extraKeys ) {
+        stock.delete(key);
         current.delete(key);
     }
     if ( current.size !== stock.size ) { return false; }
@@ -497,25 +511,65 @@ const WHISTER_DEFAULTS_FLAG = 'whisterDefaultFilterListsApplied';
     return true;
 };
 
+µb.whisterSelectionMatchesPreviousDefaults = function(selected, lists) {
+    const expected = new Set(this.autoSelectRegionalFilterLists(lists));
+    for ( const key of WHISTER_PREVIOUS_DEFAULT_LISTS ) {
+        if ( lists[key] instanceof Object ) {
+            expected.add(key);
+        }
+    }
+    const current = new Set(selected);
+    for ( const key of WHISTER_ANNOYANCE_LISTS ) {
+        current.delete(key);
+        expected.delete(key);
+    }
+    if ( current.size !== expected.size ) { return false; }
+    for ( const key of expected ) {
+        if ( current.has(key) === false ) { return false; }
+    }
+    return true;
+};
+
 µb.loadSelectedFilterLists = async function() {
     const bin = await vAPI.storage.get([
         'selectedFilterLists',
         WHISTER_DEFAULTS_FLAG,
+        WHISTER_ANNOYANCE_FLAG,
     ]);
     const lists = await io.metadata();
     if ( bin instanceof Object && Array.isArray(bin.selectedFilterLists) ) {
         this.selectedFilterLists = bin.selectedFilterLists;
-        if ( bin[WHISTER_DEFAULTS_FLAG] === true ) {
+        if ( bin[WHISTER_ANNOYANCE_FLAG] === true ) {
             return;
         }
-        // Apply Whister defaults once. A later user choice to turn a list off
-        // is left alone because the flag stays set.
-        if ( this.whisterSelectionMatchesStockDefaults(this.selectedFilterLists, lists) ) {
+        // Apply Whister defaults once per generation. A later user choice to
+        // turn a list off is left alone because the matching flag stays set.
+        if ( bin[WHISTER_DEFAULTS_FLAG] === true ) {
+            if ( this.whisterSelectionMatchesPreviousDefaults(
+                this.selectedFilterLists,
+                lists
+            ) ) {
+                await this.saveSelectedFilterLists(
+                    this.whisterAddPreferredDefaultLists(
+                        this.selectedFilterLists,
+                        lists,
+                        WHISTER_ANNOYANCE_LISTS
+                    )
+                );
+            }
+        } else if ( this.whisterSelectionMatchesDefaults(
+            this.selectedFilterLists,
+            lists,
+            WHISTER_PREFERRED_DEFAULT_LISTS
+        ) ) {
             await this.saveSelectedFilterLists(
                 this.whisterAddPreferredDefaultLists(this.selectedFilterLists, lists)
             );
         }
-        await vAPI.storage.set({ [WHISTER_DEFAULTS_FLAG]: true });
+        await vAPI.storage.set({
+            [WHISTER_DEFAULTS_FLAG]: true,
+            [WHISTER_ANNOYANCE_FLAG]: true,
+        });
         return;
     }
 
@@ -526,7 +580,10 @@ const WHISTER_DEFAULTS_FLAG = 'whisterDefaultFilterListsApplied';
         lists
     );
     await this.saveSelectedFilterLists(selected);
-    await vAPI.storage.set({ [WHISTER_DEFAULTS_FLAG]: true });
+    await vAPI.storage.set({
+        [WHISTER_DEFAULTS_FLAG]: true,
+        [WHISTER_ANNOYANCE_FLAG]: true,
+    });
 };
 
 µb.saveSelectedFilterLists = function(newKeys, append = false) {

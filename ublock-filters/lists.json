@@ -1,0 +1,155 @@
+{
+  "cacheTtlSeconds": 3600,
+  "directories": {
+    "filters": "https://ublockorigin.github.io/uAssets/filters/",
+    "thirdparties": "https://ublockorigin.github.io/uAssets/thirdparties/"
+  },
+  "files": {
+    "/thirdparties/urlhaus-filter-online.txt": "https://malware-filter.gitlab.io/urlhaus-filter/urlhaus-filter-agh-online.txt",
+    "/thirdparties/phishing-filter-agh.txt": "https://malware-filter.gitlab.io/phishing-filter/phishing-filter-agh.txt",
+    "/thirdparties/peter-lowe-hosts.txt": "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=1&mimetype=plaintext"
+  },
+  "published": [
+    {
+      "path": "/filters/filters.txt",
+      "title": "uBlock filters – Ads",
+      "source": "https://ublockorigin.github.io/uAssets/filters/filters.txt",
+      "license": "https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE"
+    },
+    {
+      "path": "/filters/privacy.txt",
+      "title": "uBlock filters – Privacy",
+      "source": "https://ublockorigin.github.io/uAssets/filters/privacy.txt",
+      "license": "https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE"
+    },
+    {
+      "path": "/filters/badware.txt",
+      "title": "uBlock filters – Badware risks",
+      "source": "https://ublockorigin.github.io/uAssets/filters/badware.txt",
+      "license": "https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE"
+    },
+    {
+      "path": "/filters/quick-fixes.txt",
+      "title": "uBlock filters – Quick fixes",
+      "source": "https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt",
+      "license": "https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE"
+    },
+    {
+      "path": "/filters/unbreak.txt",
+      "title": "uBlock filters – Unbreak",
+      "source": "https://ublockorigin.github.io/uAssets/filters/unbreak.txt",
+      "license": "https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE"
+    },
+    {
+      "path": "/filters/annoyances.txt",
+      "title": "uBlock filters – Annoyances",
+      "source": "https://ublockorigin.github.io/uAssets/filters/annoyances.txt",
+      "license": "https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE"
+    },
+    {
+      "path": "/filters/annoyances-cookies.txt",
+      "title": "uBlock filters – Cookie Notices",
+      "source": "https://ublockorigin.github.io/uAssets/filters/annoyances-cookies.txt",
+      "license": "https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE"
+    },
+    {
+      "path": "/filters/experimental.txt",
+      "title": "uBlock filters – Experimental",
+      "source": "https://ublockorigin.github.io/uAssets/filters/experimental.txt",
+      "license": "https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE"
+    },
+    {
+      "path": "/filters/privacy-removeparam.txt",
+      "title": "AdGuard/uBO – URL Tracking Protection",
+      "source": "https://ublockorigin.github.io/uAssets/filters/privacy-removeparam.txt",
+      "license": "https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE"
+    },
+    {
+      "path": "/thirdparties/easylist.txt",
+      "title": "EasyList",
+      "source": "https://ublockorigin.github.io/uAssets/thirdparties/easylist.txt",
+      "license": "https://easylist.to/pages/licence.html"
+    },
+    {
+      "path": "/thirdparties/easyprivacy.txt",
+      "title": "EasyPrivacy",
+      "source": "https://ublockorigin.github.io/uAssets/thirdparties/easyprivacy.txt",
+      "license": "https://easylist.to/pages/licence.html"
+    },
+    {
+      "path": "/thirdparties/easylist-cookies.txt",
+      "title": "EasyList – Cookie Notices",
+      "source": "https://ublockorigin.github.io/uAssets/thirdparties/easylist-cookies.txt",
+      "license": "https://easylist.to/pages/licence.html"
+    },
+    {
+      "path": "/thirdparties/easylist-annoyances.txt",
+      "title": "EasyList – Other Annoyances",
+      "source": "https://ublockorigin.github.io/uAssets/thirdparties/easylist-annoyances.txt",
+      "license": "https://easylist.to/pages/licence.html"
+    },
+    {
+      "path": "/thirdparties/easylist-newsletters.txt",
+      "title": "EasyList – Newsletter Notices",
+      "source": "https://ublockorigin.github.io/uAssets/thirdparties/easylist-newsletters.txt",
+      "license": "https://easylist.to/pages/licence.html"
+    },
+    {
+      "path": "/thirdparties/easylist-notifications.txt",
+      "title": "EasyList – Notifications",
+      "source": "https://ublockorigin.github.io/uAssets/thirdparties/easylist-notifications.txt",
+      "license": "https://easylist.to/pages/licence.html"
+    },
+    {
+      "path": "/thirdparties/easylist-ai.txt",
+      "title": "EasyList – AI Widgets",
+      "source": "https://ublockorigin.github.io/uAssets/thirdparties/easylist-ai.txt",
+      "license": "https://easylist.to/pages/licence.html"
+    },
+    {
+      "path": "/thirdparties/easylist-chat.txt",
+      "title": "EasyList – Chat Widgets",
+      "source": "https://ublockorigin.github.io/uAssets/thirdparties/easylist-chat.txt",
+      "license": "https://easylist.to/pages/licence.html"
+    },
+    {
+      "path": "/thirdparties/easylist-social.txt",
+      "title": "EasyList – Social Widgets",
+      "source": "https://ublockorigin.github.io/uAssets/thirdparties/easylist-social.txt",
+      "license": "https://easylist.to/pages/licence.html"
+    },
+    {
+      "path": "/thirdparties/urlhaus-filter-online.txt",
+      "title": "Online Malicious URL Blocklist",
+      "source": "https://malware-filter.gitlab.io/urlhaus-filter/urlhaus-filter-agh-online.txt",
+      "license": "https://gitlab.com/malware-filter/urlhaus-filter#license"
+    },
+    {
+      "path": "/thirdparties/phishing-filter-agh.txt",
+      "title": "Phishing URL Blocklist",
+      "source": "https://malware-filter.gitlab.io/phishing-filter/phishing-filter-agh.txt",
+      "license": "https://gitlab.com/malware-filter/phishing-filter#license"
+    },
+    {
+      "path": "/thirdparties/peter-lowe-hosts.txt",
+      "title": "Peter Lowe’s Ad and tracking server list",
+      "source": "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=1&mimetype=plaintext",
+      "license": "https://pgl.yoyo.org/adservers/"
+    }
+  ],
+  "includeFiles": [
+    "/filters/filters-general.txt",
+    "/filters/filters-2020.txt",
+    "/filters/filters-2021.txt",
+    "/filters/filters-2022.txt",
+    "/filters/filters-2023.txt",
+    "/filters/filters-2024.txt",
+    "/filters/filters-2025.txt",
+    "/filters/filters-2026.txt",
+    "/filters/filters-2027.txt",
+    "/filters/ubo-link-shorteners.txt",
+    "/filters/filters-mobile.txt",
+    "/filters/resource-abuse.txt",
+    "/filters/annoyances-others.txt"
+  ]
+}
