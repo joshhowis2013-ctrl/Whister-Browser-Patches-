@@ -72,16 +72,17 @@ That script uses the same sparse Chromium checkout as
 which keeps the hosted runner within disk limits.
 
 The watcher sets `CHROMIUM_REF` to the candidate tag, captures the script log
-and step summary, and converts that table into the per-patch pass/fail report
-used in the tracking issue.
+and step summary, and converts that output into the per-patch pass/fail report
+used in the tracking issue. A patch that no longer applies is recorded on the
+issue; it does not fail the watcher job.
 
-On current `master`, the shared script still checks each enabled patch
-independently with `git apply --check`. [PR #19](https://github.com/joshhowis2013-ctrl/Whister-Browser-Patches-/pull/19)
-changes that same script so the full enabled series is applied in
-`update_and_build.ps1` order. This watcher PR deliberately leaves
-`check-chromium-patches.ps1` untouched so the two changes can land separately.
-After #19 merges, the watcher automatically picks up sequential apply because
-it only invokes the shared script.
+Each needed channel is checked in its own matrix job so stable and beta can
+run in parallel. The shared patch script changes into `chromium-src`, so the
+workflow restores `$env:GITHUB_WORKSPACE` after every check, including
+failures, and calls the watcher parser by absolute path.
+
+On current `master`, the shared script applies the enabled series in
+`update_and_build.ps1` order.
 
 ## Issues and draft pull requests
 
@@ -99,6 +100,10 @@ If every enabled patch applies, the watcher opens or updates **one draft PR**
 on branch `chromium-watcher/version-bump`. The PR changes only the version
 pins in `update_and_build.ps1`. It does not edit patch files. If any patch
 fails, no PR is opened.
+
+If the run is using `GITHUB_TOKEN` and the repository disallows GitHub Actions
+from creating pull requests, the watcher leaves a note on the tracking issue
+instead of failing the report job.
 
 ## Permissions and tokens
 

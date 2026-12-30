@@ -28,6 +28,7 @@ jobs:
       needs_update: ${{ steps.detect.outputs.needs_update }}
       targets: ${{ steps.detect.outputs.targets }}
       checks: ${{ steps.detect.outputs.checks }}
+      matrix: ${{ steps.detect.outputs.matrix }}
       dry_run: ${{ steps.mode.outputs.dry_run }}
     steps:
       - name: Check out repository
@@ -49,24 +50,27 @@ jobs:
 
       - name: Detect current and latest Chromium versions
         id: detect
-        run: python3 .github/scripts/chromium_watcher.py detect --output chromium-watcher-detect.json
+        run: python3 "${GITHUB_WORKSPACE}/.github/scripts/chromium_watcher.py" detect --output "${GITHUB_WORKSPACE}/chromium-watcher-detect.json"
 
       - name: Upload detection results
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: chromium-watcher-detect
-          path: chromium-watcher-detect.json
+          path: ${{ github.workspace }}/chromium-watcher-detect.json
           if-no-files-found: error
           retention-days: 14
 
   patch-check:
-    name: Check patches against new Chromium tags
+    name: Check ${{ matrix.channel }} patches against ${{ matrix.target }}
     needs: detect
     if: needs.detect.outputs.needs_update == 'true'
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.detect.outputs.matrix) }}
     steps:
       - name: Disable CRLF conversion
         shell: pwsh
@@ -80,12 +84,20 @@ jobs:
       - name: Apply the full patch series in build order
         shell: pwsh
         env:
-          WATCHER_CHECKS: ${{ needs.detect.outputs.checks }}
+          WATCHER_CHANNEL: ${{ matrix.channel }}
+          WATCHER_TARGET: ${{ matrix.target }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $checks = @($env:WATCHER_CHECKS -split ',' | Where-Object { $_ })
-          if ($checks.Count -eq 0) {
-            throw 'No Chromium targets were provided to the patch check'
+          $workspace = $env:GITHUB_WORKSPACE
+          if ([string]::IsNullOrWhiteSpace($workspace)) {
+            throw 'GITHUB_WORKSPACE is not set'
+          }
+          Set-Location -LiteralPath $workspace
+
+          $channel = $env:WATCHER_CHANNEL
+          $target = $env:WATCHER_TARGET
+          if ($channel -notmatch '^(stable|beta)$' -or $target -notmatch '^\d+\.\d+\.\d+\.\d+$') {
+            throw 'Refusing invalid patch-check channel or target'
           }
 
           $python = $null
@@ -97,57 +109,50 @@ jobs:
             throw 'Python is required to parse patch-check output'
           }
 
-          $resultFiles = @()
-          foreach ($check in $checks) {
-            if ($check -notmatch '^(stable|beta)=(\d+\.\d+\.\d+\.\d+)$') {
-              throw "Refusing invalid patch-check target '$check'"
-            }
-            $channel = $Matches[1]
-            $target = $Matches[2]
-            $logPath = Join-Path $PWD "patch-check-$channel-$target.log"
-            $summaryPath = Join-Path $PWD "patch-check-$channel-$target.md"
-            $resultPath = Join-Path $PWD "patch-results-$channel-$target.json"
-            $env:CHROMIUM_REF = $target
-            $env:GITHUB_STEP_SUMMARY = $summaryPath
+          $logPath = Join-Path $workspace "patch-check-$channel-$target.log"
+          $summaryPath = Join-Path $workspace "patch-check-$channel-$target.md"
+          $resultPath = Join-Path $workspace "patch-results-$channel-$target.json"
+          $scriptPath = Join-Path $workspace '.github\scripts\check-chromium-patches.ps1'
+          $watcherPath = Join-Path $workspace '.github\scripts\chromium_watcher.py'
+          $env:CHROMIUM_REF = $target
+          $env:GITHUB_STEP_SUMMARY = $summaryPath
 
-            $exitCode = 0
+          $exitCode = 0
+          try {
             try {
-              & .\.github\scripts\check-chromium-patches.ps1 *>&1 |
-                Tee-Object -FilePath $logPath
+              & $scriptPath *>&1 | Tee-Object -FilePath $logPath
               if ($LASTEXITCODE -ne 0) { $exitCode = $LASTEXITCODE }
             } catch {
               $exitCode = 1
               $_ | Out-String | Add-Content -LiteralPath $logPath
               Write-Host $_
             }
-
-            & $python .github/scripts/chromium_watcher.py parse-patch-log `
-              --ref $target `
-              --channel $channel `
-              --log $logPath `
-              --summary $summaryPath `
-              --exit-code $exitCode `
-              --output $resultPath
-            if ($LASTEXITCODE -ne 0) {
-              throw "Failed to parse patch-check output for $channel @ $target"
-            }
-            $resultFiles += $resultPath
+          } finally {
+            Set-Location -LiteralPath $workspace
           }
 
-          & $python .github/scripts/chromium_watcher.py combine-patch-results `
-            --output patch-results.json @resultFiles
+          & $python $watcherPath parse-patch-log `
+            --ref $target `
+            --channel $channel `
+            --log $logPath `
+            --summary $summaryPath `
+            --exit-code $exitCode `
+            --output $resultPath
           if ($LASTEXITCODE -ne 0) {
-            throw 'Failed to combine patch-check results'
+            throw "Failed to parse patch-check output for $channel @ $target"
+          }
+
+          $parsed = Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json
+          if (-not $parsed.ok) {
+            Write-Host "Patch check recorded failures for $channel @ ${target}: $($parsed.failed -join ', ')"
           }
 
       - name: Upload patch-check results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: chromium-watcher-patches
-          path: |
-            patch-results.json
-            patch-results-*.json
+          name: chromium-watcher-patches-${{ matrix.channel }}
+          path: ${{ github.workspace }}/patch-results-${{ matrix.channel }}-${{ matrix.target }}.json
           if-no-files-found: warn
           retention-days: 14
 
@@ -171,13 +176,31 @@ jobs:
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: chromium-watcher-detect
+          path: ${{ github.workspace }}
 
       - name: Download patch-check results
         if: needs.detect.outputs.needs_update == 'true' && needs.patch-check.result != 'skipped'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
-          name: chromium-watcher-patches
+          pattern: chromium-watcher-patches-*
+          merge-multiple: true
+          path: ${{ github.workspace }}/patch-artifacts
         continue-on-error: true
+
+      - name: Combine patch-check results
+        if: needs.detect.outputs.needs_update == 'true'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=("${GITHUB_WORKSPACE}/patch-artifacts"/patch-results-*.json)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo '{"results":{},"channels":{}}' > "${GITHUB_WORKSPACE}/patch-results.json"
+            echo "No patch-check artifacts were downloaded."
+          else
+            python3 "${GITHUB_WORKSPACE}/.github/scripts/chromium_watcher.py" combine-patch-results \
+              --output "${GITHUB_WORKSPACE}/patch-results.json" \
+              "${files[@]}"
+          fi
 
       - name: Detect GitHub App credentials
         id: app
@@ -221,12 +244,12 @@ jobs:
           if [ "${WHISTER_WATCHER_DRY_RUN}" = "true" ]; then
             extra+=(--dry-run)
           fi
-          python3 .github/scripts/chromium_watcher.py report \
-            --detection chromium-watcher-detect.json \
-            --patch-results patch-results.json \
+          python3 "${GITHUB_WORKSPACE}/.github/scripts/chromium_watcher.py" report \
+            --detection "${GITHUB_WORKSPACE}/chromium-watcher-detect.json" \
+            --patch-results "${GITHUB_WORKSPACE}/patch-results.json" \
             --log-url "${WHISTER_WATCHER_LOG_URL}" \
             --repo "${REPO}" \
-            --output watcher-report.json \
+            --output "${GITHUB_WORKSPACE}/watcher-report.json" \
             "${extra[@]}"
 
       - name: Decide whether a draft PR should be opened
@@ -239,10 +262,11 @@ jobs:
           import json, os
           from pathlib import Path
 
+          workspace = Path(os.environ["GITHUB_WORKSPACE"])
           dry = os.environ.get("WHISTER_WATCHER_DRY_RUN") == "true"
-          detection = json.loads(Path("chromium-watcher-detect.json").read_text(encoding="utf-8"))
-          patch_path = Path("patch-results.json")
-          patches = json.loads(patch_path.read_text(encoding="utf-8")) if patch_path.exists() else {}
+          detection = json.loads((workspace / "chromium-watcher-detect.json").read_text(encoding="utf-8-sig"))
+          patch_path = workspace / "patch-results.json"
+          patches = json.loads(patch_path.read_text(encoding="utf-8-sig")) if patch_path.exists() else {}
           channels = {}
           channel_results = patches.get("channels") or {}
           results = patches.get("results") or {}
@@ -257,7 +281,7 @@ jobs:
                   ok = result.get("Ok")
               if ok:
                   channels[channel] = target
-          Path("bump-channels.json").write_text(json.dumps(channels) + "\n", encoding="utf-8")
+          (workspace / "bump-channels.json").write_text(json.dumps(channels) + "\n", encoding="utf-8")
           should = (not dry) and bool(channels)
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
               handle.write(f"needed={'true' if should else 'false'}\n")
@@ -270,9 +294,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/whister-watcher
-          cp bump-channels.json chromium-watcher-detect.json /tmp/whister-watcher/
-          if [ -f watcher-report.json ]; then
-            cp watcher-report.json /tmp/whister-watcher/
+          cp "${GITHUB_WORKSPACE}/bump-channels.json" "${GITHUB_WORKSPACE}/chromium-watcher-detect.json" /tmp/whister-watcher/
+          if [ -f "${GITHUB_WORKSPACE}/watcher-report.json" ]; then
+            cp "${GITHUB_WORKSPACE}/watcher-report.json" /tmp/whister-watcher/
           fi
 
       - name: Check out repository with write credentials
@@ -286,9 +310,9 @@ jobs:
         if: steps.bump.outputs.needed == 'true'
         run: |
           set -euo pipefail
-          cp /tmp/whister-watcher/bump-channels.json /tmp/whister-watcher/chromium-watcher-detect.json .
+          cp /tmp/whister-watcher/bump-channels.json /tmp/whister-watcher/chromium-watcher-detect.json "${GITHUB_WORKSPACE}/"
           if [ -f /tmp/whister-watcher/watcher-report.json ]; then
-            cp /tmp/whister-watcher/watcher-report.json .
+            cp /tmp/whister-watcher/watcher-report.json "${GITHUB_WORKSPACE}/"
           fi
 
       - name: Create or update the draft version-bump PR
@@ -301,7 +325,8 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          python3 .github/scripts/chromium_watcher.py bump --channels-json bump-channels.json
+          cd "${GITHUB_WORKSPACE}"
+          python3 "${GITHUB_WORKSPACE}/.github/scripts/chromium_watcher.py" bump --channels-json "${GITHUB_WORKSPACE}/bump-channels.json"
 
           branch="chromium-watcher/version-bump"
           git config user.name "whister-chromium-watcher"
@@ -313,13 +338,62 @@ jobs:
           else
             git commit -m "Bump Chromium version pins"
           fi
+
+          note_pr_failure() {
+            local reason="$1"
+            echo "${reason}"
+            python3 - <<'PY'
+          import json, os, urllib.request
+          from pathlib import Path
+
+          report_path = Path(os.environ["GITHUB_WORKSPACE"]) / "watcher-report.json"
+          report = json.loads(report_path.read_text(encoding="utf-8-sig")) if report_path.exists() else {}
+          token = os.environ["GH_TOKEN"]
+          repo = os.environ["REPO"]
+          reason = os.environ["PR_FAILURE_REASON"]
+          body = (
+              "The watcher could not open or update the draft version-bump pull request.\n\n"
+              + reason
+              + "\n\nIf this run used `GITHUB_TOKEN`, enable **Allow GitHub Actions to create and approve pull requests** "
+              "or configure the `whister-releases` GitHub App."
+          )
+          for info in (report.get("issues") or {}).values():
+              number = info.get("number") if isinstance(info, dict) else None
+              if not number:
+                  continue
+              request = urllib.request.Request(
+                  f"https://api.github.com/repos/{repo}/issues/{number}/comments",
+                  data=json.dumps({"body": body}).encode("utf-8"),
+                  method="POST",
+                  headers={
+                      "Authorization": f"Bearer {token}",
+                      "Accept": "application/vnd.github+json",
+                      "Content-Type": "application/json",
+                      "User-Agent": "WhisterChromiumWatcher/1.0",
+                  },
+              )
+              with urllib.request.urlopen(request, timeout=45) as response:
+                  response.read()
+              print(f"Noted pull-request failure on issue #{number}")
+          PY
+          }
+
+          set +e
           git push --force-with-lease origin "HEAD:refs/heads/${branch}"
+          push_status=$?
+          set -e
+          if [ "${push_status}" -ne 0 ]; then
+            export PR_FAILURE_REASON="git push of ${branch} failed with exit ${push_status}."
+            note_pr_failure "${PR_FAILURE_REASON}"
+            exit 0
+          fi
 
           issue_links="$(python3 - <<'PY'
-          import json
+          import json, os
           from pathlib import Path
-          detection = json.loads(Path("chromium-watcher-detect.json").read_text(encoding="utf-8-sig"))
-          report_path = Path("watcher-report.json")
+          workspace = Path(os.environ["GITHUB_WORKSPACE"])
+          detection = json.loads((workspace / "chromium-watcher-detect.json").read_text(encoding="utf-8-sig"))
+          report_path = workspace / "watcher-report.json"
           report = json.loads(report_path.read_text(encoding="utf-8-sig")) if report_path.exists() else {}
           lines = ["Tracking targets: " + ", ".join(detection.get("targets") or [])]
           for target, info in (report.get("issues") or {}).items():
@@ -349,10 +423,18 @@ jobs:
           } > "${body_file}"
 
           existing="$(gh pr list --repo "${REPO}" --head "${branch}" --state open --json number,url --jq '.[0].url // empty')"
+          set +e
           if [ -n "${existing}" ]; then
             gh pr edit "${existing}" --title "Bump Chromium version pins" --body-file "${body_file}"
-            echo "Updated draft PR ${existing}"
+            pr_status=$?
           else
             gh pr create --repo "${REPO}" --draft --base "${BASE_REF}" --head "${branch}" \
               --title "Bump Chromium version pins" --body-file "${body_file}"
+            pr_status=$?
+          fi
+          set -e
+          if [ "${pr_status}" -ne 0 ]; then
+            export PR_FAILURE_REASON="gh pr create/edit failed with exit ${pr_status}. The repository may disallow GitHub Actions from creating pull requests."
+            note_pr_failure "${PR_FAILURE_REASON}"
+            exit 0
           fi

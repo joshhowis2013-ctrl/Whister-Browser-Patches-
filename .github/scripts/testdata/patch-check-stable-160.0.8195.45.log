@@ -1,0 +1,20 @@
+Cloning Chromium 160.0.8195.45 from https://chromium.googlesource.com/chromium/src.git
+Cloning into 'D:\a\Whister-Browser-Patches-\Whister-Browser-Patches-\chromium-src'...
+Checked out Chromium 160.0.8195.45 at c939902b6dafdbe4085a31c5703569f2efd56588
+Sparse-checkout paths:
+  /chrome/browser/ui/startup/infobar_utils.cc
+Applying custom_omnibox_placeholder.patch from patches/common/custom_omnibox_placeholder.patch...
+Applying degoogle_missing_api_keys_infobar.patch from patches/common/degoogle_missing_api_keys_infobar.patch...
+Checking patch chrome/browser/ui/startup/infobar_utils.cc...
+error: while searching for:
+  if (!google_apis::HasAPIKeyConfigured()) {
+error: patch failed: chrome/browser/ui/startup/infobar_utils.cc:250
+error: chrome/browser/ui/startup/infobar_utils.cc: patch does not apply
+Skipping deferred patch: disable_telemetry.patch
+Skipping deferred patch: register_whister_factory.patch
+Skipping deferred patch: register_whister_resources.patch
+Skipping deferred patch: register_whister_scheme.patch
+Skipping deferred patch: whister_blocker_ui.patch
+Skipping deferred patch: whister_domain_blocker.patch
+Skipping deferred patch: whister_url_constants.patch
+Patch check failed for: degoogle_missing_api_keys_infobar.patch
