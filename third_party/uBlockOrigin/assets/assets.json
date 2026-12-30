@@ -962,5 +962,34 @@
 		"lang": "vi",
 		"contentURL": "https://raw.githubusercontent.com/abpvn/abpvn/master/filter/abpvn_ublock.txt",
 		"supportURL": "https://abpvn.com/"
+	},
+	"whister-cookie-notices": {
+		"content": "filters",
+		"group": "annoyances",
+		"group2": "cookies",
+		"parent": "Whister filters",
+		"title": "Whister filters – Cookie notices",
+		"tags": "annoyances cookies whister",
+		"contentURL": [
+			"https://ublock-filters.whisterbrowser.com/cookie-notices.txt",
+			"https://raw.githubusercontent.com/joshhowis2013-ctrl/Whister-Browser-Patches-/master/ublock-filters/public/cookie-notices.txt",
+			"assets/whister/cookie-notices.txt"
+		],
+		"supportURL": "https://ublock-filters.whisterbrowser.com/",
+		"updateAfter": 2
+	},
+	"whister-browser-nags": {
+		"content": "filters",
+		"group": "annoyances",
+		"parent": "Whister filters",
+		"title": "Whister filters – Browser nags",
+		"tags": "annoyances whister",
+		"contentURL": [
+			"https://ublock-filters.whisterbrowser.com/browser-nags.txt",
+			"https://raw.githubusercontent.com/joshhowis2013-ctrl/Whister-Browser-Patches-/master/ublock-filters/public/browser-nags.txt",
+			"assets/whister/browser-nags.txt"
+		],
+		"supportURL": "https://ublock-filters.whisterbrowser.com/",
+		"updateAfter": 2
 	}
 }

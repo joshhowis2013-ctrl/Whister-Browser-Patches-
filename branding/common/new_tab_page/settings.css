@@ -225,6 +225,20 @@ input[type="search"]:focus, .row select:focus, .row input[type="text"]:focus { o
 .secondary-link:hover { border-color: #60a5fa; background: rgba(96, 165, 250, .12); transform: translateY(-1px); }
 .secondary-link:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }
 .setup-note { margin: 12px 0 0; color: #94a3b8; font-size: 12px; }
+.setup .actions { align-items: center; flex-wrap: wrap; }
+.setup .actions .ghost,
+.setup .actions .primary {
+  min-height: 44px;
+  white-space: nowrap;
+}
+.setup .actions .primary { margin-top: 0; }
+.setup-action-panel button.secondary-link { background: transparent; cursor: pointer; font: inherit; white-space: nowrap; }
+.setup-action-panel button.secondary-link:disabled { opacity: .65; cursor: wait; transform: none; }
+#ublock-filter-status { min-height: 2.6em; }
+#ublock-filter-status[data-state="success"] { color: #92f0bf; }
+#ublock-filter-status[data-state="error"],
+#ublock-filter-status[data-state="partial"] { color: #fbbf24; }
+#ublock-filter-status[data-state="running"] { color: #bfdbfe; }
 .finish { text-align: center; }
 .finish .actions { justify-content: center; }
 .finish-mark {
@@ -264,6 +278,10 @@ input[type="search"]:focus, .row select:focus, .row input[type="text"]:focus { o
 .primary:active { transform: translateY(0) scale(.98); }
 .primary:focus-visible { background: #1d4ed8; outline: 2px solid #93c5fd; outline-offset: 3px; }
 @media (max-width: 720px) {
+  .setup-action-panel { align-items: stretch; flex-direction: column; }
+  .setup-action-panel button.secondary-link { width: 100%; }
+  .setup .actions .ghost,
+  .setup .actions .primary { flex: 1 1 0; padding-left: 14px; padding-right: 14px; }
   .layout { display: block; }
   .side {
     position: sticky;
@@ -328,6 +346,10 @@ html[data-theme="light"] .setup-kicker,
 html[data-theme="light"] .setup-note,
 html[data-theme="light"] .setup-action-panel small { color: #596277; }
 html[data-theme="light"] .setup-action-panel { background: #fff; }
+html[data-theme="light"] #ublock-filter-status[data-state="success"] { color: #157347; }
+html[data-theme="light"] #ublock-filter-status[data-state="error"],
+html[data-theme="light"] #ublock-filter-status[data-state="partial"] { color: #9a6700; }
+html[data-theme="light"] #ublock-filter-status[data-state="running"] { color: #1d4ed8; }
 html[data-theme="light"] .secondary-link { border-color: #93c5fd; color: #1d4ed8; }
 html[data-theme="light"] .finish-summary { color: #46506a; }
 

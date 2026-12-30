@@ -1,0 +1,8 @@
+{
+  "name": "ublock-filters",
+  "compatibility_date": "2026-12-30",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "ublock-filters.whisterbrowser.com", "custom_domain": true }],
+  "assets": { "directory": "./public/", "not_found_handling": "none" }
+}

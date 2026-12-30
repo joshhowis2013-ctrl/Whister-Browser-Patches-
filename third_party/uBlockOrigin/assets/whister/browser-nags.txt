@@ -1,0 +1,23 @@
+! Title: Whister filters – Browser nags
+! Description: Conservative filters for outdated-browser and switch-browser nags.
+! Expires: 2 days
+! Version: 2026123001
+! Homepage: https://ublock-filters.whisterbrowser.com/
+! License: https://github.com/joshhowis2013-ctrl/Whister-Browser-Patches-
+!
+! Original Whister list. Rules use distinctive IDs from common nag widgets
+! and do not hide ordinary download pages or site navigation.
+
+! browser-update.org overlay
+##div[id="buorg"]
+##div[class="buorg"]
+
+! Common outdated-browser containers
+##div[id="outdated-browser"]
+##div[id="browser-outdated"]
+##div[id="browser-update-notice"]
+
+! Explicit switch-browser prompts
+##div[id="get-chrome-banner"]
+##div[id="switch-to-chrome"]
+##div[data-browser-nag="chrome"]

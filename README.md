@@ -52,11 +52,23 @@ This writes `dist\WhisterAnimatedSetup-<version>.exe`. Its animated wizard
 hands installation to the same tested NSIS backend, preserving the existing
 per-user install, updater, desktop-shortcut choice, and uninstall behavior.
 
-On first run, Whister opens a five-step setup flow: welcome, default-browser
-settings, search-engine selection, import settings, and finish. uBlock Origin
-is bundled as the browser's content blocker. The default-browser and import
-actions open Chromium’s corresponding Settings pages; they do not report
-completion until those pages perform their own work.
+On first run, Whister opens a six-step setup flow: welcome, default-browser
+settings, search-engine selection, import settings, filter-list download, and
+finish. uBlock Origin is bundled as the browser's content blocker, with
+cookie-notice lists and Whister's own lists enabled by default. The setup
+filter-list step uses uBlock Origin's updater and can be skipped. The
+default-browser and import actions open Chromium’s corresponding Settings
+pages; they do not report completion until those pages perform their own work.
+
+Whister filter lists published at
+`https://ublock-filters.whisterbrowser.com/cookie-notices.txt` and
+`https://ublock-filters.whisterbrowser.com/browser-nags.txt` live in
+`ublock-filters/`. A copy is bundled with uBlock Origin so blocking still
+works before the first download. If the custom domain is challenged or
+unavailable, uBlock Origin can fall back to the same files on GitHub
+`master`, then to the bundled copies. Validate them with
+`python scripts/validate_whister_filters.py`. CI does not contact the live
+host.
 
 ## Releases
 

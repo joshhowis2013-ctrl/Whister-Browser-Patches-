@@ -96,6 +96,52 @@ window.whisterSettings = {
     }
   },
 
+  onUBlockFilterListUpdate(result) {
+    const statusText = document.getElementById('ublock-filter-status');
+    const button = document.getElementById('ublock-filter-update');
+    if (!statusText || !button || !result) return;
+
+    const status = result.status || 'error';
+    if (status === 'unavailable') {
+      window.whisterFilterRetries = (window.whisterFilterRetries || 0) + 1;
+      if (window.whisterFilterRetries <= 8) {
+        statusText.dataset.state = 'running';
+        statusText.textContent = result.message || 'uBlock Origin is still starting…';
+        button.disabled = true;
+        window.clearTimeout(window.whisterFilterPoll);
+        window.whisterFilterPoll = window.setTimeout(() => {
+          sendMessage('startUBlockFilterListUpdate');
+        }, 500);
+        return;
+      }
+    } else {
+      window.whisterFilterRetries = 0;
+    }
+    statusText.dataset.state = status === 'unavailable' ? 'error' : status;
+    statusText.textContent = result.message || 'Could not update filter lists. You can continue.';
+    button.disabled = status === 'running';
+    if (status === 'running') {
+      window.clearTimeout(window.whisterFilterPoll);
+      window.whisterFilterPoll = window.setTimeout(() => {
+        sendMessage('getUBlockFilterListUpdateStatus');
+      }, 600);
+      if (!window.whisterFilterTimeoutArmed) {
+        window.whisterFilterTimeoutArmed = true;
+        window.whisterFilterTimeout = window.setTimeout(() => {
+          if (statusText.dataset.state === 'running') {
+            statusText.dataset.state = 'error';
+            statusText.textContent = 'The filter list download is taking too long. You can continue, and uBlock Origin will retry later.';
+            button.disabled = false;
+          }
+        }, 180000);
+      }
+      return;
+    }
+    window.clearTimeout(window.whisterFilterPoll);
+    window.clearTimeout(window.whisterFilterTimeout);
+    window.whisterFilterTimeoutArmed = false;
+  },
+
   onUpdateDownloadResult(status, version, hash) {
     const statusText = document.getElementById('update-status-text');
     const downloadButton = document.getElementById('download-verify-btn');
@@ -228,6 +274,28 @@ if (steps.length) {
     button.addEventListener('click', () => showStep(currentStep - 1));
   }
   showStep(0);
+}
+
+const filterUpdateButton = document.getElementById('ublock-filter-update');
+if (filterUpdateButton) {
+  filterUpdateButton.addEventListener('click', () => {
+    const statusText = document.getElementById('ublock-filter-status');
+    filterUpdateButton.disabled = true;
+    window.whisterFilterRetries = 0;
+    window.whisterFilterTimeoutArmed = false;
+    window.clearTimeout(window.whisterFilterTimeout);
+    if (statusText) {
+      statusText.dataset.state = 'running';
+      statusText.textContent = 'Downloading the latest uBlock Origin filter lists…';
+    }
+    if (!sendMessage('startUBlockFilterListUpdate')) {
+      if (statusText) {
+        statusText.dataset.state = 'error';
+        statusText.textContent = 'Filter list updates are available in Whister setup. You can continue.';
+      }
+      filterUpdateButton.disabled = false;
+    }
+  });
 }
 
 const finishButton = document.getElementById('finish');

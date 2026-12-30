@@ -10,7 +10,7 @@
   <main aria-labelledby="setup-title">
     <p class="setup-kicker"><span class="setup-pulse" aria-hidden="true"></span>Whister setup</p>
     <div class="dots" aria-label="Setup progress">
-      <span aria-label="Welcome"></span><span aria-label="Default browser"></span><span aria-label="Search engine"></span><span aria-label="Import"></span><span aria-label="Finish"></span>
+      <span aria-label="Welcome"></span><span aria-label="Default browser"></span><span aria-label="Search engine"></span><span aria-label="Import"></span><span aria-label="Filter lists"></span><span aria-label="Finish"></span>
     </div>
 
     <section class="step hero">
@@ -55,9 +55,28 @@
       <div class="actions"><button class="ghost" type="button" data-back>Back</button><button class="primary" type="button" data-next>Continue <span aria-hidden="true">→</span></button></div>
     </section>
 
+    <section class="step" hidden>
+      <p class="eyebrow">04 / Filter lists</p>
+      <h1 tabindex="-1">Update uBlock Origin filter lists</h1>
+      <p class="lead">Download the latest uBlock Origin lists, including cookie-notice blocking and Whister’s own lists. You can skip this and continue if you are offline.</p>
+      <div class="panel setup-panel setup-action-panel">
+        <span>
+          <b>Latest filter lists</b>
+          <small id="ublock-filter-status" aria-live="polite">uBlock Origin can fetch current lists from its usual sources over HTTPS.</small>
+        </span>
+        <button id="ublock-filter-update" class="secondary-link" type="button">Download latest lists</button>
+      </div>
+      <p class="setup-note">This uses uBlock Origin’s own updater. A failed download will not stop setup.</p>
+      <div class="actions">
+        <button class="ghost" type="button" data-back>Back</button>
+        <button class="ghost" type="button" data-next>Skip for now</button>
+        <button class="primary" type="button" data-next>Continue <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+
     <section class="step finish" hidden>
       <div class="finish-mark" aria-hidden="true">✓</div>
-      <p class="eyebrow">04 / Ready</p>
+      <p class="eyebrow">05 / Ready</p>
       <h1 tabindex="-1">You’re ready to browse</h1>
       <p class="lead">Whister is set up. You can revisit these choices at any time from Settings.</p>
       <div class="finish-summary panel" aria-label="Setup complete">

@@ -38,6 +38,14 @@ jobs:
           test -f updater/scripts/New-WhisterUpdateManifest.ps1
           test -f docs/RELEASING.md
           test -f third_party/uBlockOrigin/platform/chromium/manifest.json
+          test -f scripts/validate_whister_filters.py
+          test -f ublock-filters/wrangler.jsonc
+          test -f ublock-filters/public/cookie-notices.txt
+          test -f ublock-filters/public/browser-nags.txt
+          test -f ublock-filters/public/_headers
+          test -f ublock-filters/public/.assetsignore
+          test -f third_party/uBlockOrigin/assets/whister/cookie-notices.txt
+          test -f third_party/uBlockOrigin/assets/whister/browser-nags.txt
           test -d patches/common
           test -n "$(find patches/common -maxdepth 1 -type f -name '*.patch' -print -quit)"
 
@@ -56,6 +64,13 @@ jobs:
         run: |
           set -euo pipefail
           python -m json.tool third_party/uBlockOrigin/platform/chromium/manifest.json >/dev/null
+          python -m json.tool third_party/uBlockOrigin/assets/assets.json >/dev/null
+
+      - name: Validate Whister filter lists
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/validate_whister_filters.py
 
       - name: Validate PowerShell syntax
         shell: pwsh

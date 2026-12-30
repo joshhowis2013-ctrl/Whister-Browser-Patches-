@@ -5,6 +5,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <vector>
 
 #include "base/callback_list.h"
 #include "base/files/file_path.h"
@@ -14,6 +15,7 @@
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_model_observer.h"
 #include "content/public/browser/web_ui_message_handler.h"
+#include "extensions/browser/script_executor.h"
 #include "services/network/public/cpp/simple_url_loader.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "url/gurl.h"
@@ -43,6 +45,16 @@ class WhisterSettingsHandler : public content::WebUIMessageHandler,
   void HandleSetSearchEngine(const base::ListValue& args);
   void HandleNavigateToUrl(const base::ListValue& args);
   void HandleGetBookmarks(const base::ListValue& args);
+  void HandleStartUBlockFilterListUpdate(const base::ListValue& args);
+  void HandleGetUBlockFilterListUpdateStatus(const base::ListValue& args);
+  void ExecuteUBlockBackgroundScript(
+      const std::string& script,
+      base::OnceCallback<void(base::DictValue)> callback);
+  void OnUBlockBackgroundScriptFinished(
+      base::OnceCallback<void(base::DictValue)> callback,
+      std::vector<extensions::ScriptExecutor::FrameResult> frame_results);
+  void SendUBlockFilterListUpdate(base::DictValue result);
+  base::DictValue ParseUBlockFilterListUpdateResult(const base::Value& value);
   void SendBookmarks();
   void CheckForUpdates(const base::ListValue& args);
   void OnUpdateManifestDownloaded(
@@ -93,6 +105,8 @@ class WhisterSettingsHandler : public content::WebUIMessageHandler,
   std::optional<UpdateInfo> available_update_;
   base::FilePath verified_installer_path_;
   std::unique_ptr<network::SimpleURLLoader> url_loader_;
+  std::unique_ptr<extensions::ScriptExecutor> ublock_script_executor_;
+  bool ublock_script_pending_ = false;
 };
 
 }  // namespace whister

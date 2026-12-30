@@ -1,0 +1,48 @@
+! Title: Whister filters – Cookie notices
+! Description: Conservative cosmetic filters for common cookie and consent dialogs.
+! Expires: 2 days
+! Version: 2026123001
+! Homepage: https://ublock-filters.whisterbrowser.com/
+! License: https://github.com/joshhowis2013-ctrl/Whister-Browser-Patches-
+!
+! Original Whister list. Rules target distinctive consent-manager containers
+! and avoid generic class names that often match page content.
+
+! OneTrust
+##div[id="onetrust-banner-sdk"]
+##div[id="onetrust-consent-sdk"]
+
+! Cookiebot
+##div[id="CybotCookiebotDialog"]
+##div[id="CybotCookiebotDialogBodyUnderlay"]
+
+! Cookie Consent (Osano cookieconsent)
+##div[class="cc-window"][aria-label="cookieconsent"]
+
+! Cookie Law Info
+##div[id="cookie-law-info-bar"]
+##div[id="cookie-law-info-again"]
+
+! Quantcast Choice
+##div[class="qc-cmp2-container"]
+
+! TrustArc
+##div[id="truste-consent-track"]
+
+! Didomi
+##div[id="didomi-host"]
+
+! Complianz
+##div[id="cmplz-cookiebanner-container"]
+
+! CookieYes
+##div[class="cky-consent-container"]
+
+! Osano
+##div[class="osano-cm-window"]
+
+! iubenda
+##div[id="iubenda-cs-banner"]
+
+! Google Funding Choices
+##div[class="fc-consent-root"]

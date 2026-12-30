@@ -522,6 +522,52 @@ assets.fetchFilterList = async function(mainlistURL) {
 let assetSourceRegistryPromise;
 let assetSourceRegistry = Object.create(null);
 
+// Whister lists stay registered even after uBlock refreshes assets.json from
+// upstream, which does not know about these keys. Remote URLs are preferred
+// during updates; the bundled copies keep blocking available offline.
+const WHISTER_ASSET_SOURCES = {
+    'whister-cookie-notices': {
+        content: 'filters',
+        group: 'annoyances',
+        group2: 'cookies',
+        parent: 'Whister filters',
+        title: 'Whister filters – Cookie notices',
+        tags: 'annoyances cookies whister',
+        contentURL: [
+            'https://ublock-filters.whisterbrowser.com/cookie-notices.txt',
+            'https://raw.githubusercontent.com/joshhowis2013-ctrl/Whister-Browser-Patches-/master/ublock-filters/public/cookie-notices.txt',
+            'assets/whister/cookie-notices.txt',
+        ],
+        supportURL: 'https://ublock-filters.whisterbrowser.com/',
+        updateAfter: 2,
+    },
+    'whister-browser-nags': {
+        content: 'filters',
+        group: 'annoyances',
+        parent: 'Whister filters',
+        title: 'Whister filters – Browser nags',
+        tags: 'annoyances whister',
+        contentURL: [
+            'https://ublock-filters.whisterbrowser.com/browser-nags.txt',
+            'https://raw.githubusercontent.com/joshhowis2013-ctrl/Whister-Browser-Patches-/master/ublock-filters/public/browser-nags.txt',
+            'assets/whister/browser-nags.txt',
+        ],
+        supportURL: 'https://ublock-filters.whisterbrowser.com/',
+        updateAfter: 2,
+    },
+};
+
+function ensureWhisterAssetSources(dict = assetSourceRegistry) {
+    for ( const [ assetKey, entry ] of Object.entries(WHISTER_ASSET_SOURCES) ) {
+        dict[assetKey] = Object.assign({}, dict[assetKey] || {}, entry);
+        const currentDict = dict[assetKey];
+        currentDict.contentURL = entry.contentURL.slice();
+        currentDict.hasLocalURL = true;
+        currentDict.hasRemoteURL = true;
+    }
+    return dict;
+}
+
 function getAssetSourceRegistry() {
     if ( assetSourceRegistryPromise === undefined ) {
         assetSourceRegistryPromise = cacheStorage.get(
@@ -530,6 +576,7 @@ function getAssetSourceRegistry() {
             if ( bin instanceof Object ) {
                 if ( bin.assetSourceRegistry instanceof Object ) {
                     assetSourceRegistry = bin.assetSourceRegistry;
+                    ensureWhisterAssetSources();
                     ubolog('Loaded assetSourceRegistry');
                     return assetSourceRegistry;
                 }
@@ -623,6 +670,14 @@ function updateAssetSourceRegistry(json, silent = false) {
     }
     if ( newDict instanceof Object === false ) { return; }
 
+    ensureWhisterAssetSources(newDict);
+    if ( newDict['assets.json'] instanceof Object ) {
+        newDict['assets.json'].defaultListset =
+            Array.from(Object.entries(newDict))
+                .filter(a => a[1].content === 'filters' && a[1].off === undefined)
+                .map(a => a[0]);
+    }
+
     const oldDict = assetSourceRegistry;
 
     fireNotification('assets.json-updated', { newDict, oldDict });
@@ -646,6 +701,7 @@ function updateAssetSourceRegistry(json, silent = false) {
         }
         registerAssetSource(assetKey, newDict[assetKey]);
     }
+    ensureWhisterAssetSources();
     saveAssetSourceRegistry();
 }
 
@@ -1066,6 +1122,21 @@ async function getRemote(assetKey, options = {}) {
 
         registerAssetSource(assetKey, { birthtime: undefined, error: undefined });
         return reportBack(result.content, contentURL);
+    }
+
+    // A missing Whister host must not drop the bundled list.
+    if ( assetKey.startsWith('whister-') ) {
+        for ( const contentURL of getContentURLs(assetKey, { favorLocal: true }) ) {
+            if ( reIsExternalPath.test(contentURL) ) { continue; }
+            const result = await assets.fetchFilterList(contentURL);
+            if ( stringIsNotEmpty(result.content) === false ) { continue; }
+            assetCacheWrite(assetKey, result.content, {
+                url: contentURL,
+                resourceTime: result.resourceTime || 0,
+            });
+            registerAssetSource(assetKey, { birthtime: undefined, error: undefined });
+            return reportBack(result.content, contentURL);
+        }
     }
 
     if ( error !== undefined ) {

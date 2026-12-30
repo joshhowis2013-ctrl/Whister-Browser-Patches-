@@ -451,17 +451,82 @@ onBroadcast(msg => {
 
 /******************************************************************************/
 
+const WHISTER_COOKIE_NOTICE_LISTS = [
+    'fanboy-cookiemonster',
+    'ublock-cookies-easylist',
+];
+const WHISTER_DEFAULT_LISTS = [
+    'whister-cookie-notices',
+    'whister-browser-nags',
+];
+const WHISTER_DEFAULTS_FLAG = 'whisterDefaultFilterListsApplied';
+
+µb.whisterPreferredDefaultLists = function(lists) {
+    const selected = [];
+    for ( const key of WHISTER_COOKIE_NOTICE_LISTS.concat(WHISTER_DEFAULT_LISTS) ) {
+        if ( lists[key] instanceof Object ) {
+            selected.push(key);
+        }
+    }
+    return selected;
+};
+
+µb.whisterAddPreferredDefaultLists = function(selected, lists) {
+    const next = selected.slice();
+    for ( const key of this.whisterPreferredDefaultLists(lists) ) {
+        if ( next.includes(key) === false ) {
+            next.push(key);
+        }
+    }
+    return next;
+};
+
+µb.whisterSelectionMatchesStockDefaults = function(selected, lists) {
+    const stock = new Set(this.autoSelectRegionalFilterLists(lists));
+    for ( const key of WHISTER_COOKIE_NOTICE_LISTS.concat(WHISTER_DEFAULT_LISTS) ) {
+        stock.delete(key);
+    }
+    const current = new Set(selected);
+    for ( const key of WHISTER_COOKIE_NOTICE_LISTS.concat(WHISTER_DEFAULT_LISTS) ) {
+        current.delete(key);
+    }
+    if ( current.size !== stock.size ) { return false; }
+    for ( const key of stock ) {
+        if ( current.has(key) === false ) { return false; }
+    }
+    return true;
+};
+
 µb.loadSelectedFilterLists = async function() {
-    const bin = await vAPI.storage.get('selectedFilterLists');
+    const bin = await vAPI.storage.get([
+        'selectedFilterLists',
+        WHISTER_DEFAULTS_FLAG,
+    ]);
+    const lists = await io.metadata();
     if ( bin instanceof Object && Array.isArray(bin.selectedFilterLists) ) {
         this.selectedFilterLists = bin.selectedFilterLists;
+        if ( bin[WHISTER_DEFAULTS_FLAG] === true ) {
+            return;
+        }
+        // Apply Whister defaults once. A later user choice to turn a list off
+        // is left alone because the flag stays set.
+        if ( this.whisterSelectionMatchesStockDefaults(this.selectedFilterLists, lists) ) {
+            await this.saveSelectedFilterLists(
+                this.whisterAddPreferredDefaultLists(this.selectedFilterLists, lists)
+            );
+        }
+        await vAPI.storage.set({ [WHISTER_DEFAULTS_FLAG]: true });
         return;
     }
 
     // https://github.com/gorhill/uBlock/issues/747
     //   Select default filter lists if first-time launch.
-    const lists = await io.metadata();
-    this.saveSelectedFilterLists(this.autoSelectRegionalFilterLists(lists));
+    const selected = this.whisterAddPreferredDefaultLists(
+        this.autoSelectRegionalFilterLists(lists),
+        lists
+    );
+    await this.saveSelectedFilterLists(selected);
+    await vAPI.storage.set({ [WHISTER_DEFAULTS_FLAG]: true });
 };
 
 µb.saveSelectedFilterLists = function(newKeys, append = false) {
@@ -1686,4 +1751,77 @@ onBroadcast(msg => {
         }
         return;
     }
+};
+
+µb.whisterFilterListUpdate = {
+    status: 'idle',
+    message: '',
+    updated: [],
+    failed: [],
+};
+
+µb.whisterStartFilterListUpdate = function() {
+    const state = this.whisterFilterListUpdate;
+    if ( state.status === 'running' ) {
+        return {
+            status: state.status,
+            message: state.message,
+            updated: state.updated.slice(),
+            failed: state.failed.slice(),
+        };
+    }
+
+    state.status = 'running';
+    state.message = 'Downloading the latest uBlock Origin filter lists…';
+    state.updated = [];
+    state.failed = [];
+
+    const observer = (topic, details) => {
+        if ( topic === 'after-asset-updated' && details && details.assetKey ) {
+            if ( state.updated.includes(details.assetKey) === false ) {
+                state.updated.push(details.assetKey);
+            }
+            return;
+        }
+        if ( topic === 'asset-update-failed' && details && details.assetKey ) {
+            if ( state.failed.includes(details.assetKey) === false ) {
+                state.failed.push(details.assetKey);
+            }
+            return;
+        }
+        if ( topic !== 'after-assets-updated' ) { return; }
+        io.removeObserver(observer);
+        if ( state.failed.length !== 0 && state.updated.length === 0 ) {
+            state.status = 'error';
+            state.message = 'Could not download the latest filter lists. You can continue, and uBlock Origin will keep using the bundled lists.';
+        } else if ( state.failed.length !== 0 ) {
+            state.status = 'partial';
+            state.message = 'Some filter lists were updated. Others could not be downloaded, including if a list host was unreachable.';
+        } else if ( state.updated.length !== 0 ) {
+            state.status = 'success';
+            state.message = 'uBlock Origin filter lists are up to date.';
+        } else {
+            state.status = 'success';
+            state.message = 'uBlock Origin filter lists are already up to date.';
+        }
+    };
+
+    io.addObserver(observer);
+    this.scheduleAssetUpdater({ now: true, fetchDelay: 100, auto: true });
+    return {
+        status: state.status,
+        message: state.message,
+        updated: [],
+        failed: [],
+    };
+};
+
+µb.whisterGetFilterListUpdateStatus = function() {
+    const state = this.whisterFilterListUpdate;
+    return {
+        status: state.status,
+        message: state.message,
+        updated: state.updated.slice(),
+        failed: state.failed.slice(),
+    };
 };

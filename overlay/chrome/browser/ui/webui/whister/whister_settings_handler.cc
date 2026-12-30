@@ -1,7 +1,9 @@
 #include "chrome/browser/ui/webui/whister/whister_settings_handler.h"
 #include <array>
 #include <algorithm>
+#include <optional>
 #include <string_view>
+#include <vector>
 
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/storage_partition.h"
@@ -34,9 +36,20 @@
 #include "components/search_engines/template_url_service.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_contents.h"
+#include "extensions/browser/extension_api_frame_id_map.h"
+#include "extensions/browser/extension_host.h"
+#include "extensions/browser/extension_registry.h"
 #include "extensions/browser/external_install_info.h"
+#include "extensions/browser/process_manager.h"
+#include "extensions/browser/script_executor.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/manifest.h"
+#include "extensions/common/mojom/code_injection.mojom.h"
+#include "extensions/common/mojom/execution_world.mojom.h"
+#include "extensions/common/mojom/host_id.mojom.h"
+#include "extensions/common/mojom/match_origin_as_fallback.mojom-shared.h"
+#include "extensions/common/mojom/run_location.mojom-shared.h"
+#include "third_party/blink/public/mojom/script/script_evaluation_params.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/window_open_disposition.h"
 #include "url/gurl.h"
@@ -49,6 +62,8 @@ namespace whister {
 
     namespace {
 
+    constexpr char kUBlockOriginExtensionId[] =
+        "hoganoibjngfmjnnniladdmgmkkigmaj";
     constexpr char kUpdateManifestUrl[] =
         "https://beta-updates.whisterbrowser.com/win/beta/manifest.json";
     constexpr char kUpdateHost[] = "beta-updates.whisterbrowser.com";
@@ -202,6 +217,16 @@ namespace whister {
         web_ui()->RegisterMessageCallback(
             "getBookmarks",
             base::BindRepeating(&WhisterSettingsHandler::HandleGetBookmarks,
+                base::Unretained(this)));
+        web_ui()->RegisterMessageCallback(
+            "startUBlockFilterListUpdate",
+            base::BindRepeating(
+                &WhisterSettingsHandler::HandleStartUBlockFilterListUpdate,
+                base::Unretained(this)));
+        web_ui()->RegisterMessageCallback(
+            "getUBlockFilterListUpdateStatus",
+            base::BindRepeating(
+                &WhisterSettingsHandler::HandleGetUBlockFilterListUpdateStatus,
                 base::Unretained(this)));
     }
 
@@ -427,6 +452,155 @@ namespace whister {
     void WhisterSettingsHandler::OnJavascriptDisallowed() {
         bookmarks_request_pending_ = false;
         bookmark_model_observation_.Reset();
+        ublock_script_pending_ = false;
+        ublock_script_executor_.reset();
+    }
+
+    base::DictValue WhisterSettingsHandler::ParseUBlockFilterListUpdateResult(
+        const base::Value& value) {
+        base::DictValue result;
+        result.Set("status", "error");
+        result.Set("message",
+                   "Could not talk to uBlock Origin. You can continue.");
+        if (!value.is_string()) {
+            return result;
+        }
+        std::optional<base::Value> parsed =
+            base::JSONReader::Read(value.GetString(), 0);
+        if (!parsed || !parsed->is_dict()) {
+            return result;
+        }
+        return std::move(*parsed).TakeDict();
+    }
+
+    void WhisterSettingsHandler::SendUBlockFilterListUpdate(
+        base::DictValue result) {
+        if (!IsJavascriptAllowed()) {
+            return;
+        }
+        web_ui()->CallJavascriptFunctionUnsafe(
+            "whisterSettings.onUBlockFilterListUpdate", result);
+    }
+
+    void WhisterSettingsHandler::OnUBlockBackgroundScriptFinished(
+        base::OnceCallback<void(base::DictValue)> callback,
+        std::vector<extensions::ScriptExecutor::FrameResult> frame_results) {
+        ublock_script_pending_ = false;
+        if (frame_results.empty() || !frame_results[0].error.empty()) {
+            base::DictValue result;
+            result.Set("status", "error");
+            result.Set("message",
+                       "uBlock Origin is not ready yet. You can continue.");
+            std::move(callback).Run(std::move(result));
+            return;
+        }
+        std::move(callback).Run(
+            ParseUBlockFilterListUpdateResult(frame_results[0].value));
+    }
+
+    void WhisterSettingsHandler::ExecuteUBlockBackgroundScript(
+        const std::string& script,
+        base::OnceCallback<void(base::DictValue)> callback) {
+        if (ublock_script_pending_) {
+            base::DictValue result;
+            result.Set("status", "running");
+            result.Set("message",
+                       "Downloading the latest uBlock Origin filter lists…");
+            std::move(callback).Run(std::move(result));
+            return;
+        }
+
+        Profile* profile = Profile::FromWebUI(web_ui());
+        extensions::ExtensionRegistry* registry =
+            extensions::ExtensionRegistry::Get(profile);
+        const extensions::Extension* extension =
+            registry ? registry->enabled_extensions().GetByID(
+                           kUBlockOriginExtensionId)
+                     : nullptr;
+        extensions::ProcessManager* process_manager =
+            extensions::ProcessManager::Get(profile);
+        extensions::ExtensionHost* host =
+            process_manager ? process_manager->GetBackgroundHostForExtension(
+                                  kUBlockOriginExtensionId)
+                            : nullptr;
+        if (!extension || !host || !host->host_contents()) {
+            base::DictValue result;
+            result.Set("status", "unavailable");
+            result.Set("message",
+                       "uBlock Origin is still starting. You can retry or continue.");
+            std::move(callback).Run(std::move(result));
+            return;
+        }
+
+        std::vector<extensions::mojom::JSSourcePtr> sources;
+        sources.push_back(extensions::mojom::JSSource::New(script, GURL()));
+        auto injection = extensions::mojom::CodeInjection::NewJs(
+            extensions::mojom::JSInjection::New(
+                std::move(sources),
+                extensions::mojom::ExecutionWorld::kMain,
+                /*world_id=*/std::nullopt,
+                blink::mojom::WantResultOption::kWantResult,
+                blink::mojom::UserActivationOption::kDoNotActivate,
+                blink::mojom::PromiseResultOption::kDoNotWait));
+
+        ublock_script_pending_ = true;
+        ublock_script_executor_ =
+            std::make_unique<extensions::ScriptExecutor>(host->host_contents());
+        ublock_script_executor_->ExecuteScript(
+            extensions::mojom::HostID(
+                extensions::mojom::HostID::HostType::kExtensions,
+                kUBlockOriginExtensionId),
+            std::move(injection),
+            extensions::ScriptExecutor::SPECIFIED_FRAMES,
+            {extensions::ExtensionApiFrameIdMap::kTopFrameId},
+            extensions::mojom::MatchOriginAsFallbackBehavior::kNever,
+            extensions::mojom::RunLocation::kDocumentIdle,
+            extensions::ScriptExecutor::DEFAULT_PROCESS, GURL(),
+            base::BindOnce(
+                &WhisterSettingsHandler::OnUBlockBackgroundScriptFinished,
+                base::Unretained(this), std::move(callback)));
+    }
+
+    void WhisterSettingsHandler::HandleStartUBlockFilterListUpdate(
+        const base::ListValue& args) {
+        AllowJavascript();
+        ExecuteUBlockBackgroundScript(
+            "(function(){"
+            "try{"
+            "var api=self.µBlock;"
+            "if(!api||typeof api.whisterStartFilterListUpdate!=='function'){"
+            "return JSON.stringify({status:'unavailable',"
+            "message:'uBlock Origin is still starting. You can retry or continue.'});"
+            "}"
+            "return JSON.stringify(api.whisterStartFilterListUpdate());"
+            "}catch(e){"
+            "return JSON.stringify({status:'error',"
+            "message:'Could not start the filter list download. You can continue.'});"
+            "}"
+            "})()",
+            base::BindOnce(&WhisterSettingsHandler::SendUBlockFilterListUpdate,
+                           base::Unretained(this)));
+    }
+
+    void WhisterSettingsHandler::HandleGetUBlockFilterListUpdateStatus(
+        const base::ListValue& args) {
+        AllowJavascript();
+        ExecuteUBlockBackgroundScript(
+            "(function(){"
+            "try{"
+            "var api=self.µBlock;"
+            "if(!api||typeof api.whisterGetFilterListUpdateStatus!=='function'){"
+            "return JSON.stringify({status:'unavailable',"
+            "message:'uBlock Origin is still starting. You can retry or continue.'});"
+            "}"
+            "return JSON.stringify(api.whisterGetFilterListUpdateStatus());"
+            "}catch(e){"
+            "return JSON.stringify({status:'error',"
+            "message:'Could not read the filter list download status. You can continue.'});"
+            "}"
+            "})()",
+            base::BindOnce(&WhisterSettingsHandler::SendUBlockFilterListUpdate,
+                           base::Unretained(this)));
     }
 
     void WhisterSettingsHandler::CheckForUpdates(

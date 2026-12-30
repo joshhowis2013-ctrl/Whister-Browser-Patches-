@@ -85,6 +85,12 @@ $StagedManifestData.browser_action.default_title = "uBlock Origin"
 if (-not (Test-Path (Join-Path $ExtensionDestination "LICENSE.txt"))) {
     throw "The bundled uBlock Origin license was not copied."
 }
+foreach ($WhisterList in @("cookie-notices.txt", "browser-nags.txt")) {
+    $BundledList = Join-Path $ExtensionDestination "assets\whister\$WhisterList"
+    if (-not (Test-Path $BundledList)) {
+        throw "The bundled Whister filter list is missing: $BundledList"
+    }
+}
 (Get-Item $StagedManifest).LastWriteTimeUtc = [DateTime]::UtcNow
 $BundleStamp = Join-Path $ChromiumBuildDir `
     "gen\chrome\installer\mini_installer\whister_ubo.stamp"
