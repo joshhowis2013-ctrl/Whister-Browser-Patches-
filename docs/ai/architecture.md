@@ -25,7 +25,8 @@ It does not contain Chromium itself.
    versioned installers from an R2 bucket.
 7. **Filter lists** live in `ublock-filters/`. That Worker serves Whister's
    static lists and mirrors allowlisted upstream lists on
-   `ublock-filters.whisterbrowser.com`. Bundled copies sit in
+   `ublock-filters.whisterbrowser.com`. The root and folder URLs show an HTML
+   file tree. Bundled copies sit in
    `third_party/uBlockOrigin/assets/whister/`.
 
 ## Build flow

@@ -211,6 +211,8 @@ Keep the Chromium manifest valid JSON. `validate.yml` parses
 
 - `index.js` serves the static Whister lists and mirrors allowlisted uBlock
   Origin and third-party lists from `lists.json`. It is not an open proxy.
+  `/`, `/filters`, and `/thirdparties` return HTML file-tree pages generated
+  from `lists.json`.
 - `lists.json` names the upstream directories, extra file mappings, published
   lists, `!#include` files, and a one-hour cache TTL.
 - `public/cookie-notices.txt` and `public/browser-nags.txt` are the published

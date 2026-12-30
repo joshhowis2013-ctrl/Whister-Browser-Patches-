@@ -45,14 +45,25 @@ directory:
 - `https://ublock-filters.whisterbrowser.com/thirdparties/phishing-filter-agh.txt`
 - `https://ublock-filters.whisterbrowser.com/thirdparties/peter-lowe-hosts.txt`
 
-`GET /` returns a plain-text index of those URLs, sources, and licenses.
+`GET /` returns an HTML page that explains the host and shows the file tree.
+The two Whister lists are listed first as clickable files, with the same
+`/cookie-notices.txt` and `/browser-nags.txt` URLs.
+`/filters`, `/filters/`, `/thirdparties`, and `/thirdparties/` list that
+folder’s files, including `!#include` files marked as loaded automatically.
+The page is generated from `lists.json`. Folder names are shown with a
+📁 symbol. The HTML pages use a plain black background and the browser
+default font. HTML pages use `Cache-Control:
+no-cache`. Error responses use `Cache-Control: no-store` so a browser does
+not keep an old 404. Successful `.txt` responses keep the one-hour cache.
 
 ## Freshness
 
 The Worker fetches each mirrored list from its upstream URL and caches the
 response for one hour. The original list bytes, including license and
 attribution headers, are returned unchanged. A committed snapshot is not
-stored in git.
+stored in git. Before the Worker served `/`, that path returned a 404 with
+the static `max-age=3600` header, so a browser could keep showing the old
+404 for an hour after the index was added.
 
 uBlock Origin resolves `!#include` relative to the parent list URL. Hosting
 the uAssets files under `/filters/` keeps those includes on this host.
