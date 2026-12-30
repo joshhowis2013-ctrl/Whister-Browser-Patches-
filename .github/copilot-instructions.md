@@ -46,8 +46,8 @@ PowerShell session:
 .\update_and_build.ps1 -Channel beta
 ```
 
-The script is destructive to the Chromium checkout: it runs `git reset --hard`
-and `git clean -fd` before switching tags. Do not run it against a checkout
+The script refuses to reset Chromium changes it did not record. A failed patch
+restores the checkout to its pre-patch state. Do not run it against a checkout
 containing unrelated Chromium work.
 
 Outputs are written under the Chromium tree:
