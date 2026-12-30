@@ -4,11 +4,11 @@ Instructions for AI coding assistants working in this repository.
 
 This file is the source of truth for agents. `.github/copilot-instructions.md`
 points here. Human-oriented setup still lives in `README.md`,
-`docs/RELEASING.md`, `docs/CHROMIUM-WATCHER.md`, and `cloudflare-updates/README.md`.
-Supporting agent guides are under `docs/ai/`.
+`docs/RELEASING.md`, `docs/CHROMIUM-WATCHER.md`, `cloudflare-updates/README.md`,
+and `ublock-filters/README.md`. Supporting agent guides are under `docs/ai/`.
 
 Read this file before editing patches, the build script, branding, the updater,
-or workflows.
+filter lists, the vendored uBlock Origin tree, or workflows.
 
 ## What this repository is
 
@@ -39,7 +39,9 @@ directory names as the version source of truth.
 | `branding/common/Assets/` | Theme images copied over `chrome/app/theme/chromium/` and selected `product_logo_32` files. |
 | `branding/common/new_tab_page/` | Static new-tab, settings, and first-run setup pages staged into `chrome/browser/resources/whister_new_tab/`. |
 | `config/stable_args.gn`, `config/beta_args.gn` | Channel GN arguments copied to `args.gn`. |
-| `third_party/uBlockOrigin/` | Vendored uBlock Origin tree. Built by `prepare_ublock.ps1`. |
+| `third_party/uBlockOrigin/` | Vendored uBlock Origin tree with Whister customizations. Built by `prepare_ublock.ps1`. |
+| `ublock-filters/` | Cloudflare Worker for `ublock-filters.whisterbrowser.com`. Static Whister lists live in `public/`. |
+| `scripts/validate_whister_filters.py` | Checks the Worker folder, mirrored catalog, bundled lists, and Whister uBlock defaults. |
 | `update_and_build.ps1` | Fetch/sync Chromium, apply patches, stage overlay and branding, `gn gen`, build `mini_installer`. |
 | `package_installer.ps1` | NSIS installer `dist\WhisterSetup-<version>.exe`. |
 | `package_animated_installer.ps1` | Animated wrapper `dist\WhisterAnimatedSetup-<version>.exe`. |
@@ -132,14 +134,15 @@ Details: `docs/ai/patches.md`.
 The build copies:
 
 - `branding/common/Assets/*` into Chromium theme directories
-- these new-tab files into `chrome/browser/resources/whister_new_tab/`:
+- these setup and new-tab files into `chrome/browser/resources/whister_new_tab/`:
   `settings.html`, `settings.css`, `settings.js`, `setup.html`, `index.html`,
-  `style.css`, `app.js`, `whister-logo.png`
+  `style.css`, `app.js`, `whister-logo.png`, `whister-setup-logo.png`,
+  `browser-logos/*.svg`, and the setup fonts plus their OFL license files
 - everything under `overlay/` into the Chromium source root
 
 `whister_settings_page.patch` registers the GRD entries and the WebUI configs
 for `chrome://whister-settings`, `chrome://whister-setup`, and
-`chrome://whister-newtab`. A new dashboard file is unused until that
+`chrome://whister-newtab`. A new dashboard or setup file is unused until that
 registration, the overlay WebUI code, and the staged filename list all match.
 
 `whister_new_tab.patch` rewrites `chrome://welcome` to `whister-setup` and
@@ -147,6 +150,14 @@ registration, the overlay WebUI code, and the staged filename list all match.
 
 `whister_url_scheme.patch` adds the `whister` scheme. First-run setup opens
 `whister://setup`.
+
+On current `master`, `setup.html` has eight steps: welcome, default browser,
+search engine, import, filter lists, bangs, features, and finish. The filter
+step downloads lists only when the user chooses **Download**, and setup can
+continue if that download fails. The bangs step updates the directory only
+when the user chooses **Update bangs**. `setup.html` says nothing is fetched
+unless the user chooses that. Overlay code for import and bangs lives in
+`whister_browser_import.*` and `whister_bangs.*`.
 
 The new-tab page is static HTML/CSS/JS. Search uses DuckDuckGo, Brave, or
 Google. Weather requests are not made; `app.js` shows that weather is
@@ -163,13 +174,66 @@ uAssets if needed, and stages the extension at
 The staged extension ID must be `hoganoibjngfmjnnniladdmgmkkigmaj`. That ID is
 also hardcoded in `whister_ubo.patch`. The script fails if the ID changes.
 
-`prepare_ublock.ps1` requires `LICENSE.txt` in the staged bundle.
-`package_installer.ps1` requires `manifest.json` and `LICENSE.txt` in
-`resources\whister_ubo`.
+`prepare_ublock.ps1` requires `LICENSE.txt` in the staged bundle, and it also
+requires the bundled lists `assets\whister\cookie-notices.txt` and
+`assets\whister\browser-nags.txt`. `package_installer.ps1` requires
+`manifest.json` and `LICENSE.txt` in `resources\whister_ubo`.
 
-`.github/dependabot.yml` does not update `third_party/uBlockOrigin`. Change that
-tree only by re-vendoring, and keep the Chromium manifest valid JSON.
-`validate.yml` parses `third_party/uBlockOrigin/platform/chromium/manifest.json`.
+`.github/dependabot.yml` does not update `third_party/uBlockOrigin`. Upstream
+uBlock Origin updates still happen by re-vendoring. This tree also contains
+Whister customizations that a re-vendor must keep:
+
+- `src/js/storage.js`: `WHISTER_COOKIE_NOTICE_LISTS`, `WHISTER_DEFAULT_LISTS`,
+  `WHISTER_ANNOYANCE_LISTS`, and the flags `whisterDefaultFilterListsApplied`
+  and `whisterAnnoyanceFilterListsApplied`. Defaults apply once per generation.
+  A later user choice to turn a list off is left alone. Customized selections
+  stay unchanged.
+- `src/js/assets.js`: `WHISTER_ASSET_SOURCES` re-registers the Whister lists
+  after an upstream `assets.json` refresh.
+- `assets/assets.json`: `whister-cookie-notices` and `whister-browser-nags`,
+  each with host URL, GitHub `master` fallback, then the bundled copy.
+- `assets/whister/cookie-notices.txt` and `assets/whister/browser-nags.txt`,
+  which must stay identical to `ublock-filters/public/`.
+
+Default-on lists currently include the cookie-notice lists, the two Whister
+lists, and the low-breakage annoyance lists `ublock-annoyances`,
+`easylist-annoyances`, `easylist-newsletters`, `easylist-notifications`,
+`fanboy-ai-suggestions`, and `adguard-spyware-url`. Do not enable the
+high-breakage lists named in `scripts/validate_whister_filters.py`.
+
+Keep the Chromium manifest valid JSON. `validate.yml` parses
+`third_party/uBlockOrigin/platform/chromium/manifest.json` and
+`third_party/uBlockOrigin/assets/assets.json`.
+
+## Filter lists and the Worker
+
+`ublock-filters/` is the Worker for `ublock-filters.whisterbrowser.com`.
+
+- `index.js` serves the static Whister lists and mirrors allowlisted uBlock
+  Origin and third-party lists from `lists.json`. It is not an open proxy.
+- `lists.json` names the upstream directories, extra file mappings, published
+  lists, `!#include` files, and a one-hour cache TTL.
+- `public/cookie-notices.txt` and `public/browser-nags.txt` are the published
+  Whister lists. `public/_headers` and `public/.assetsignore` are part of the
+  Worker layout checked by the validator.
+- Bundled uBlock Origin still downloads stock lists from the official upstream
+  and CDN URLs. Do not reroute those stock sources to this host.
+
+Workers Builds auto-deploys this Worker from `master` when files under
+`ublock-filters/` change. The production trigger uses root directory
+`ublock-filters`, no build command, and `npx wrangler deploy`. This repository
+has no GitHub Actions deploy workflow for that Worker. `ublock-filters/README.md`
+says to deploy only after the folder is on `master`.
+
+Validate with:
+
+```bash
+python3 scripts/validate_whister_filters.py
+```
+
+That script checks Worker layout, the mirror catalog, default list keys,
+content URL order, matching bundled copies, required list headers, and the
+cosmetic-rule limits. CI does not contact the live host.
 
 ## Build
 
@@ -214,10 +278,14 @@ Linux CI and Git preserve case.
 Pull requests to `master` run `.github/workflows/validate.yml`:
 
 - required files and directories exist, including the current version-override
-  copies of `degoogle_stock_settings.patch`
+  copies of `degoogle_stock_settings.patch`, the Worker files, and the bundled
+  Whister lists
 - every patch has the required headers
-- the uBlock Origin Chromium manifest parses
+- the uBlock Origin Chromium manifest, `assets.json`, and
+  `ublock-filters/lists.json` parse
+- `scripts/validate_whister_filters.py` passes
 - listed PowerShell scripts parse, including `tests/UpdateAndBuild.Tests.ps1`
+- `python3 .github/scripts/chromium_watcher.py self-test` passes
 - Pester tests in `tests/UpdateAndBuild.Tests.ps1` pass
 - PSScriptAnalyzer reports no Error-severity findings in `update_and_build.ps1`
 
@@ -242,6 +310,7 @@ Invoke-Pester -Path tests/UpdateAndBuild.Tests.ps1
 
 ```bash
 python3 .github/scripts/chromium_watcher.py self-test
+python3 scripts/validate_whister_filters.py
 ```
 
 A docs-only change still needs the Markdown links and paths to match the tree.
@@ -269,8 +338,11 @@ was actually run.
   ignores `/dist/`, `/chromium-src/`, and `*.pem`.
 - Do not publish unsigned public updates. The updater stays fail-closed until
   a manifest public key and Authenticode thumbprint are configured.
-- Do not point a fork at Whister-hosted update or release endpoints. See
-  `docs/ai/forking.md`.
+- Do not point a fork at Whister-hosted update, release, or filter-list
+  endpoints. See `docs/ai/forking.md`.
+- When re-vendoring uBlock Origin, restore the Whister storage, assets, and
+  bundled-list customizations before treating the tree as current.
+- Do not fetch the bangs directory unless the user chooses **Update bangs**.
 - This repository has no top-level `LICENSE` file. The only license text in
   tree for a bundled product is `third_party/uBlockOrigin/LICENSE.txt` (GNU
   GPL version 3) plus the license files under that vendored tree. Keep
@@ -284,3 +356,4 @@ was actually run.
 - Bump Chromium: `docs/ai/chromium-bump.md`
 - Fork or rebrand: `docs/ai/forking.md`
 - Example prompts: `docs/ai/prompts.md`
+- Filter Worker notes: `ublock-filters/README.md`
