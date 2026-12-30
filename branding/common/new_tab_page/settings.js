@@ -39,6 +39,7 @@ window.whisterSettings = {
         select.appendChild(option);
       }
     }
+    renderEngineTiles(engines);
   },
 
   onSettings(values) {
@@ -198,6 +199,14 @@ for (const el of controls) {
 sendMessage('getSettings');
 sendMessage('getAboutInfo');
 sendMessage('getSearchEngines');
+if (document.getElementById('engine-tiles') && !(window.chrome && typeof window.chrome.send === 'function')) {
+  renderEngineTiles([
+    { id: 1, name: 'Google', selected: true },
+    { id: 2, name: 'Bing', selected: false },
+    { id: 3, name: 'DuckDuckGo', selected: false },
+    { id: 4, name: 'Brave', selected: false }
+  ]);
+}
 
 for (const select of document.querySelectorAll('select.engine')) {
   select.addEventListener('change', () => {
@@ -242,8 +251,38 @@ if (installUpdateButton) {
 const steps = Array.from(document.querySelectorAll('.step'));
 let currentStep = 0;
 
+function renderEngineTiles(engines) {
+  const root = document.getElementById('engine-tiles');
+  if (!root) return;
+  root.replaceChildren();
+  for (const engine of engines) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'engine-tile';
+    button.dataset.id = String(engine.id);
+    button.setAttribute('aria-pressed', engine.selected ? 'true' : 'false');
+    const mark = document.createElement('span');
+    mark.className = 'engine-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.textContent = (engine.name || '?').trim().charAt(0).toUpperCase();
+    const label = document.createElement('span');
+    label.textContent = engine.name;
+    button.append(mark, label);
+    button.addEventListener('click', () => {
+      sendMessage('setSearchEngine', [Number(engine.id)]);
+      for (const tile of root.querySelectorAll('.engine-tile')) {
+        tile.setAttribute('aria-pressed', tile === button ? 'true' : 'false');
+      }
+      const select = document.querySelector('select.engine');
+      if (select) select.value = String(engine.id);
+    });
+    root.appendChild(button);
+  }
+}
+
 function showStep(index) {
   currentStep = Math.max(0, Math.min(steps.length - 1, index));
+  document.body.dataset.step = String(currentStep);
   steps.forEach((step, stepIndex) => {
     step.hidden = stepIndex !== currentStep;
   });

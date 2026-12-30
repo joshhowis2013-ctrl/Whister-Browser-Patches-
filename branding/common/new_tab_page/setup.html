@@ -6,71 +6,79 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="settings.css">
 </head>
-<body class="setup setup-intro-active">
+<body class="setup setup-intro-active" data-step="0">
   <div class="setup-intro" id="setup-intro" role="dialog" aria-modal="true" aria-labelledby="setup-intro-title">
-    <img class="setup-intro-logo" src="whister-setup-logo.png" alt="" width="128" height="126">
+    <img class="setup-intro-logo" src="whister-setup-logo.png" alt="" width="148" height="146">
     <h1 id="setup-intro-title">Say hi to Whister</h1>
     <button class="setup-intro-skip" id="setup-intro-skip" type="button">Skip</button>
   </div>
   <main aria-labelledby="setup-title" aria-hidden="true">
     <div class="setup-top">
-      <p class="setup-kicker"><span class="setup-logo" aria-hidden="true"><img src="whister-setup-logo.png" alt="" width="28" height="28"></span>Whister</p>
+      <p class="setup-kicker"><span class="setup-logo" aria-hidden="true"><img src="whister-setup-logo.png" alt="" width="56" height="55"></span>Whister</p>
       <p class="setup-count" id="setup-count">1 of 6</p>
     </div>
     <div class="dots" aria-label="Setup progress">
       <span aria-label="Welcome"></span><span aria-label="Default browser"></span><span aria-label="Search engine"></span><span aria-label="Import"></span><span aria-label="Filter lists"></span><span aria-label="Finish"></span>
     </div>
 
-    <section class="step hero">
+    <section class="step hero step-welcome">
+      <img class="welcome-logo" src="whister-setup-logo.png" alt="" width="128" height="126">
       <p class="eyebrow">Welcome</p>
       <h1 id="setup-title" tabindex="-1">Welcome to Whister</h1>
       <p class="lead">A few choices, then you can start browsing. You can change them later in Settings.</p>
       <div class="actions"><button class="primary" type="button" data-next>Get started</button></div>
     </section>
 
-    <section class="step" hidden>
-      <p class="eyebrow">Default browser</p>
-      <h1 tabindex="-1">Make Whister your default?</h1>
-      <p class="lead">This opens the Default browser setting. Windows may ask you to confirm.</p>
-      <div class="panel setup-panel setup-action-panel">
-        <span><b>Default browser</b><small>Optional. You can do this later.</small></span>
+    <section class="step step-split step-default" hidden>
+      <div class="step-copy">
+        <p class="eyebrow">Default browser</p>
+        <h1 tabindex="-1">Make Whister your default?</h1>
+        <p class="lead">This opens the Default browser setting. Windows may ask you to confirm.</p>
+        <p class="setup-aside">Optional. You can do this later.</p>
         <a class="secondary-link" href="whister://settings/defaultBrowser" target="_blank">Open settings</a>
+      </div>
+      <div class="step-visual visual-browser" aria-hidden="true">
+        <span class="browser-bar"></span>
+        <span class="browser-line"></span>
+        <span class="browser-line short"></span>
+        <img src="whister-setup-logo.png" alt="">
       </div>
       <div class="actions"><button class="ghost" type="button" data-back>Back</button><button class="primary" type="button" data-next>Continue</button></div>
     </section>
 
-    <section class="step" hidden>
+    <section class="step step-search" hidden>
       <p class="eyebrow">Search</p>
       <h1 tabindex="-1">Choose a search engine</h1>
       <p class="lead">Used when you search from the address bar.</p>
-      <div class="panel setup-panel">
-        <label class="row"><span><b>Search engine</b><small>Engines available in this profile</small></span>
-          <select class="engine" aria-label="Search engine"></select></label>
-      </div>
+      <div class="engine-tiles" id="engine-tiles" role="group" aria-label="Search engine"></div>
+      <select class="engine visually-hidden" aria-label="Search engine" tabindex="-1"></select>
       <div class="actions"><button class="ghost" type="button" data-back>Back</button><button class="primary" type="button" data-next>Continue</button></div>
     </section>
 
-    <section class="step" hidden>
-      <p class="eyebrow">Import</p>
-      <h1 tabindex="-1">Import bookmarks and settings</h1>
-      <p class="lead">Opens the Import page. Nothing is imported until you confirm there.</p>
-      <div class="panel setup-panel setup-action-panel">
-        <span><b>Import browser data</b><small>Bookmarks, history, passwords, and more</small></span>
+    <section class="step step-split step-import" hidden>
+      <div class="step-visual visual-import" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </div>
+      <div class="step-copy">
+        <p class="eyebrow">Import</p>
+        <h1 tabindex="-1">Import bookmarks and settings</h1>
+        <p class="lead">Opens the Import page. Nothing is imported until you confirm there.</p>
+        <p class="setup-aside">Bookmarks, history, passwords, and more.</p>
         <a class="secondary-link" href="whister://settings/importData" target="_blank">Open Import</a>
       </div>
       <div class="actions"><button class="ghost" type="button" data-back>Back</button><button class="primary" type="button" data-next>Continue</button></div>
     </section>
 
-    <section class="step" hidden>
-      <p class="eyebrow">Filter lists</p>
-      <h1 tabindex="-1">Update filter lists</h1>
-      <p class="lead">Download the latest lists, or continue if you are offline.</p>
-      <div class="panel setup-panel setup-action-panel">
-        <span>
-          <b>uBlock Origin lists</b>
-          <small id="ublock-filter-status" aria-live="polite">Not downloaded yet.</small>
-        </span>
+    <section class="step step-split step-filters" hidden>
+      <div class="step-copy">
+        <p class="eyebrow">Filter lists</p>
+        <h1 tabindex="-1">Update filter lists</h1>
+        <p class="lead">Download the latest lists, or continue if you are offline.</p>
+        <p class="setup-aside" id="ublock-filter-status" aria-live="polite">Not downloaded yet.</p>
         <button id="ublock-filter-update" class="secondary-link" type="button">Download</button>
+      </div>
+      <div class="step-visual visual-filters" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
       </div>
       <div class="actions">
         <button class="ghost" type="button" data-back>Back</button>
@@ -78,7 +86,8 @@
       </div>
     </section>
 
-    <section class="step finish" hidden>
+    <section class="step finish step-finish" hidden>
+      <img class="welcome-logo" src="whister-setup-logo.png" alt="" width="112" height="110">
       <p class="eyebrow">Ready</p>
       <h1 tabindex="-1">You’re ready to browse</h1>
       <p class="lead">You can change these choices later in Settings.</p>
