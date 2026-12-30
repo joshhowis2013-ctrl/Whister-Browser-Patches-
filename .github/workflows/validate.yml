@@ -30,6 +30,13 @@ jobs:
           test -f config/beta_args.gn
           test -f prepare_ublock.ps1
           test -f patches/common/whister_ubo.patch
+          test -f patches/common/whister_customize_chrome.patch
+          test -f patches/158.0.8127.37/degoogle_stock_settings.patch
+          test -f patches/160.0.8171.0/degoogle_stock_settings.patch
+          test -f scripts/Publish-WhisterRelease.ps1
+          test -f updater/scripts/Sign-WhisterLocalInstaller.ps1
+          test -f updater/scripts/New-WhisterUpdateManifest.ps1
+          test -f docs/RELEASING.md
           test -f third_party/uBlockOrigin/platform/chromium/manifest.json
           test -d patches/common
           test -n "$(find patches/common -maxdepth 1 -type f -name '*.patch' -print -quit)"
@@ -54,12 +61,23 @@ jobs:
         shell: pwsh
         run: |
           $errors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile(
-            (Join-Path $PWD 'update_and_build.ps1'),
-            [ref]$null,
-            [ref]$errors
-          ) | Out-Null
-          if ($errors.Count -gt 0) {
-            $errors | Format-List
-            exit 1
+          $scripts = @(
+            'update_and_build.ps1',
+            'scripts/Publish-WhisterRelease.ps1',
+            'updater/scripts/Sign-WhisterLocalInstaller.ps1',
+            'updater/scripts/New-WhisterUpdateManifest.ps1',
+            '.github/scripts/check-chromium-patches.ps1'
+          )
+          foreach ($script in $scripts) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Join-Path $PWD $script),
+              [ref]$null,
+              [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              Write-Host "Parse errors in $script"
+              $errors | Format-List
+              exit 1
+            }
           }

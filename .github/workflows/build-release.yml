@@ -4,63 +4,222 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Whister release version (e.g. 160.0.8171.0)'
+        description: Whister release version (e.g. 160.0.8171.2)
         required: true
+      channel:
+        description: Release channel
+        required: true
+        type: choice
+        options:
+          - beta
+          - stable
+        default: beta
+      prerelease:
+        description: Mark the GitHub release as a prerelease
+        type: boolean
+        default: false
+      draft:
+        description: Create a draft release
+        type: boolean
+        default: true
       bucket_name:
-        description: 'Cloudflare R2 bucket name'
-        required: true
-        default: 'whister-updates'
-
-defaults:
-  run:
-    shell: cmd
+        description: Cloudflare R2 bucket name
+        required: false
+        default: whister-updates
+      release_repo:
+        description: Repository that receives the GitHub release
+        required: false
+        default: joshhowis2013-ctrl/Whister-BETA-
+  workflow_run:
+    workflows:
+      - Build Whister Browser
+    types:
+      - completed
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build-and-publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: self-hosted
     environment: release
+    permissions:
+      contents: write
+      actions: read
     steps:
       - name: Require master
         shell: powershell
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BUILD_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
-          if ($env:GITHUB_REF -ne 'refs/heads/master') {
+          if ($env:EVENT_NAME -eq 'workflow_run') {
+            if ($env:BUILD_BRANCH -ne 'master') {
+              throw "Release builds must follow a master build. Build branch: $env:BUILD_BRANCH"
+            }
+          } elseif ($env:GITHUB_REF -ne 'refs/heads/master') {
             throw "Release builds must run from refs/heads/master. Current ref: $env:GITHUB_REF"
           }
 
       - name: Checkout Whister repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
-      - name: Run Whister build script
+      - name: Detect release App credentials
+        id: app
         shell: powershell
-        run: .\update_and_build.ps1 -Channel Beta
-
-      - name: Sign installer and generate manifest
         env:
-          MANIFEST_PRIVATE_KEY: ${{ secrets.WHISTER_MANIFEST_PRIVATE_KEY }}
-          WHISTER_VERSION: ${{ inputs.version }}
+          APP_ID: ${{ secrets.WHISTER_RELEASES_APP_ID }}
+          APP_KEY: ${{ secrets.WHISTER_RELEASES_PRIVATE_KEY }}
         run: |
-          powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ^
-            "$KeyFile = Join-Path $env:TEMP 'manifest-private.pem'; " ^
-            "[System.IO.File]::WriteAllText($KeyFile, $env:MANIFEST_PRIVATE_KEY); " ^
-            "try { " ^
-            "  $Installer = 'C:\chromium\src\out\BetaRelease\mini_installer.exe'; " ^
-            "  .\Sign-WhisterLocalInstaller.ps1 -InstallerPath $Installer; " ^
-            "  .\New-WhisterUpdateManifest.ps1 -InstallerPath $Installer -Version $env:WHISTER_VERSION -PrivateKeyPath $KeyFile -OutputPath \"$env:TEMP\manifest.json\"; " ^
-            "} finally { " ^
-            "  if (Test-Path $KeyFile) { Remove-Item $KeyFile -Force } " ^
-            "}"
+          if ($env:APP_ID -and $env:APP_KEY) {
+            "configured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } else {
+            "configured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            Write-Warning "WHISTER_RELEASES_APP_ID or WHISTER_RELEASES_PRIVATE_KEY is missing. A release on another repository cannot be created with GITHUB_TOKEN."
+          }
 
-      - name: Upload to Cloudflare R2
+      - name: Mint whister-releases token
+        id: app-token
+        if: steps.app.outputs.configured == 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
+        with:
+          app-id: ${{ secrets.WHISTER_RELEASES_APP_ID }}
+          private-key: ${{ secrets.WHISTER_RELEASES_PRIVATE_KEY }}
+          owner: joshhowis2013-ctrl
+          repositories: |
+            Whister-Browser-Patches-
+            Whister-BETA-
+
+      - name: Download packaged installer from the build
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          path: dist-artifacts
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+
+      - name: Resolve release inputs
+        id: inputs
+        shell: powershell
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          WHISTER_VERSION: ${{ inputs.version }}
-          R2_BUCKET: ${{ inputs.bucket_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          INPUT_DRAFT: ${{ inputs.draft }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          INPUT_BUCKET: ${{ inputs.bucket_name }}
+          INPUT_RELEASE_REPO: ${{ inputs.release_repo }}
+          VAR_RELEASE_REPO: ${{ vars.RELEASE_REPO }}
+          EVENT_NAME: ${{ github.event_name }}
+          BUILD_TITLE: ${{ github.event.workflow_run.display_title }}
+          BUILD_ARTIFACT_DIR: dist-artifacts
+        run: |
+          $channel = $env:INPUT_CHANNEL
+          $version = $env:INPUT_VERSION
+          $draft = $true
+          $prerelease = $false
+          if ($env:EVENT_NAME -eq 'workflow_run') {
+            $artifactDirs = @(Get-ChildItem -Path dist-artifacts -Directory -ErrorAction SilentlyContinue)
+            if ($artifactDirs.Name -contains 'whister-stable-installer') { $channel = 'stable' }
+            elseif ($artifactDirs.Name -contains 'whister-beta-installer') { $channel = 'beta' }
+            elseif ($env:BUILD_TITLE -match 'stable') { $channel = 'stable' }
+            elseif ($env:BUILD_TITLE -match 'beta') { $channel = 'beta' }
+            else { throw "Could not determine the build channel from '$env:BUILD_TITLE'." }
+            New-Item -ItemType Directory -Path dist -Force | Out-Null
+            $installer = Get-ChildItem -Path dist-artifacts -Filter 'WhisterAnimatedSetup-*.exe' -Recurse | Select-Object -First 1
+            if (-not $installer) { throw 'The build artifact did not contain WhisterAnimatedSetup-<version>.exe.' }
+            Copy-Item $installer.FullName (Join-Path dist $installer.Name) -Force
+            if ($installer.Name -notmatch '^WhisterAnimatedSetup-(\d+\.\d+\.\d+\.\d+)\.exe$') {
+              throw "Unexpected installer name: $($installer.Name)"
+            }
+            $version = $Matches[1]
+            $draft = $true
+          } else {
+            $draft = $env:INPUT_DRAFT -eq 'true'
+            $prerelease = $env:INPUT_PRERELEASE -eq 'true'
+          }
+          if ($version -notmatch '^\d+\.\d+\.\d+\.\d+$') {
+            throw "Release version must be four numeric parts. Found '$version'."
+          }
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "channel=$channel" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "draft=$draft" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "prerelease=$prerelease" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $bucket = if ($env:INPUT_BUCKET) { $env:INPUT_BUCKET } else { 'whister-updates' }
+          "bucket=$bucket" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $releaseRepo = if ($env:INPUT_RELEASE_REPO) { $env:INPUT_RELEASE_REPO } elseif ($env:VAR_RELEASE_REPO) { $env:VAR_RELEASE_REPO } else { 'joshhowis2013-ctrl/Whister-BETA-' }
+          if ($releaseRepo -notmatch '^[^/\s]+/[^/\s]+$') {
+            throw "release_repo must be owner/name. Found '$releaseRepo'."
+          }
+          "release_repo=$releaseRepo" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Build and package the installer
+        if: github.event_name == 'workflow_dispatch'
+        shell: powershell
+        env:
+          RELEASE_CHANNEL: ${{ steps.inputs.outputs.channel }}
+          RELEASE_VERSION: ${{ steps.inputs.outputs.version }}
+        run: |
+          .\update_and_build.ps1 -Channel $env:RELEASE_CHANNEL
+          $buildDirectory = if ($env:RELEASE_CHANNEL -eq 'stable') {
+            'C:\chromium\src\out\StableRelease'
+          } else {
+            'C:\chromium\src\out\BetaRelease'
+          }
+          .\package_animated_installer.ps1 -BuildDir $buildDirectory -AppVersion $env:RELEASE_VERSION
+
+      - name: Sign, hash, and publish the GitHub release
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          APP_TOKEN_CONFIGURED: ${{ steps.app.outputs.configured }}
+          RELEASE_REPO: ${{ steps.inputs.outputs.release_repo }}
+          RELEASE_VERSION: ${{ steps.inputs.outputs.version }}
+          RELEASE_CHANNEL: ${{ steps.inputs.outputs.channel }}
+          RELEASE_DRAFT: ${{ steps.inputs.outputs.draft }}
+          RELEASE_PRERELEASE: ${{ steps.inputs.outputs.prerelease }}
+          R2_BUCKET: ${{ steps.inputs.outputs.bucket }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          WHISTER_CODESIGN_PFX_BASE64: ${{ secrets.WHISTER_CODESIGN_PFX_BASE64 }}
+          WHISTER_CODESIGN_PFX_PASSWORD: ${{ secrets.WHISTER_CODESIGN_PFX_PASSWORD }}
+          WHISTER_CODESIGN_THUMBPRINT: ${{ secrets.WHISTER_CODESIGN_THUMBPRINT }}
+          MANIFEST_PRIVATE_KEY: ${{ secrets.WHISTER_MANIFEST_PRIVATE_KEY }}
         run: |
-          aws s3 cp "C:\chromium\src\out\BetaRelease\mini_installer.exe" "s3://%R2_BUCKET%/win/beta/WhisterSetup-%WHISTER_VERSION%.exe" --endpoint-url "%R2_ENDPOINT%"
-          aws s3 cp "%TEMP%\manifest.json" "s3://%R2_BUCKET%/win/beta/manifest.json" --cache-control "no-cache, no-store, must-revalidate" --endpoint-url "%R2_ENDPOINT%"
-          del /f /q "%TEMP%\manifest.json"
+          $pfxPath = $null
+          $keyPath = $null
+          if ($env:RELEASE_REPO -ne $env:GITHUB_REPOSITORY -and $env:APP_TOKEN_CONFIGURED -ne 'true') {
+            throw "Publishing to $env:RELEASE_REPO requires the whister-releases App secrets. GITHUB_TOKEN cannot create a release on another repository."
+          }
+          try {
+            if ($env:WHISTER_CODESIGN_PFX_BASE64) {
+              $pfxPath = Join-Path $env:RUNNER_TEMP 'whister-codesign.pfx'
+              [System.IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WHISTER_CODESIGN_PFX_BASE64))
+              $env:WHISTER_CODESIGN_PFX = $pfxPath
+            }
+            if ($env:MANIFEST_PRIVATE_KEY) {
+              $keyPath = Join-Path $env:RUNNER_TEMP 'manifest-private.pem'
+              [System.IO.File]::WriteAllText($keyPath, $env:MANIFEST_PRIVATE_KEY)
+              $env:WHISTER_MANIFEST_PRIVATE_KEY_PATH = $keyPath
+            }
+
+            $installer = Join-Path $PWD "dist\WhisterAnimatedSetup-$($env:RELEASE_VERSION).exe"
+            $publish = @{
+              Version = $env:RELEASE_VERSION
+              Channel = $env:RELEASE_CHANNEL
+              InstallerPath = $installer
+              RepoRoot = $PWD
+              ReleaseRepo = $env:RELEASE_REPO
+            }
+            if ($env:RELEASE_DRAFT -eq 'True' -or $env:RELEASE_DRAFT -eq 'true') { $publish.Draft = $true }
+            if ($env:RELEASE_PRERELEASE -eq 'True' -or $env:RELEASE_PRERELEASE -eq 'true') { $publish.Prerelease = $true }
+            & .\scripts\Publish-WhisterRelease.ps1 @publish
+          }
+          finally {
+            if ($pfxPath -and (Test-Path $pfxPath)) { Remove-Item $pfxPath -Force }
+            if ($keyPath -and (Test-Path $keyPath)) { Remove-Item $keyPath -Force }
+          }

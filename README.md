@@ -40,6 +40,11 @@ is bundled as the browser's content blocker. The default-browser and import
 actions open Chromium’s corresponding Settings pages; they do not report
 completion until those pages perform their own work.
 
+## Releases
+
+See `docs/RELEASING.md` for the GitHub App, signing secrets, and the local
+`scripts/Publish-WhisterRelease.ps1` publish step.
+
 ## Beta auto-updates
 
 The packaged installer includes a per-user updater that checks the Cloudflare

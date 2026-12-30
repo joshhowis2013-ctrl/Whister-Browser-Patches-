@@ -68,10 +68,28 @@ Section "Whister Browser" SecMain
   WriteRegStr HKCU "Software\Whister" "InstallDir" "$INSTDIR"
 
   CreateDirectory "$LOCALAPPDATA\Whister\Updater"
-  IfFileExists "$LOCALAPPDATA\Whister\Updater\WhisterUpdater.exe" updater_binary_present
+  ; Always replace the updater. A previous install must not keep an old binary.
+  DetailPrint "Stopping Whister updater"
+  nsExec::ExecToStack '"$SYSDIR\taskkill.exe" /F /IM WhisterUpdater.exe'
+  Pop $0
+  Pop $1
+  Sleep 500
   SetOutPath "$LOCALAPPDATA\Whister\Updater"
+  ClearErrors
   File "${STAGE}\WhisterUpdater.exe"
-updater_binary_present:
+  IfErrors updater_binary_locked updater_binary_copied
+updater_binary_locked:
+  ; The running image can stay locked after taskkill. Move it aside and
+  ; replace it, deleting the old file on reboot if Windows still holds it.
+  Delete /REBOOTOK "$LOCALAPPDATA\Whister\Updater\WhisterUpdater.exe.old"
+  ClearErrors
+  Rename "$LOCALAPPDATA\Whister\Updater\WhisterUpdater.exe" "$LOCALAPPDATA\Whister\Updater\WhisterUpdater.exe.old"
+  IfErrors updater_binary_failed
+  ClearErrors
+  File "${STAGE}\WhisterUpdater.exe"
+  IfErrors updater_binary_failed
+  Delete /REBOOTOK "$LOCALAPPDATA\Whister\Updater\WhisterUpdater.exe.old"
+updater_binary_copied:
   SetOutPath "$LOCALAPPDATA\Whister\Updater"
   File "${STAGE}\updater-config.json"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Whister Browser Update" '"$LOCALAPPDATA\Whister\Updater\WhisterUpdater.exe" --check'
@@ -84,6 +102,10 @@ updater_binary_present:
 appcontainer_acl_failed:
   SetErrorLevel 1
   MessageBox MB_ICONSTOP|MB_OK "Windows could not grant the browser sandbox access to its install files. Whister was not installed."
+  Abort
+updater_binary_failed:
+  SetErrorLevel 1
+  MessageBox MB_ICONSTOP|MB_OK "Windows could not replace the Whister updater. Close Whister and run setup again."
   Abort
 appcontainer_acl_configured:
 

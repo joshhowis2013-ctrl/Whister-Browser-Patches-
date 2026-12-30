@@ -1,0 +1,145 @@
+name: Notify website of published release
+
+on:
+  release:
+    types:
+      - published
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    if: github.event.release.draft == false && github.repository != 'joshhowis2013-ctrl/Whister-BETA-'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Detect release App credentials
+        id: app
+        env:
+          APP_ID: ${{ secrets.WHISTER_RELEASES_APP_ID }}
+          APP_KEY: ${{ secrets.WHISTER_RELEASES_PRIVATE_KEY }}
+        run: |
+          if [ -n "$APP_ID" ] && [ -n "$APP_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::WHISTER_RELEASES_APP_ID or WHISTER_RELEASES_PRIVATE_KEY is missing. Skipping the whister-release-published dispatch."
+          fi
+
+      - name: Mint whister-releases token
+        id: app-token
+        if: steps.app.outputs.configured == 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
+        with:
+          app-id: ${{ secrets.WHISTER_RELEASES_APP_ID }}
+          private-key: ${{ secrets.WHISTER_RELEASES_PRIVATE_KEY }}
+          owner: joshhowis2013-ctrl
+          repositories: |
+            Whister-Browser-Patches-
+            Whister-BETA-
+          permission-contents: write
+
+      - name: Download the Windows installer and compute SHA-256
+        if: steps.app.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_NAME: ${{ github.event.release.name }}
+          RELEASE_URL: ${{ github.event.release.html_url }}
+          RELEASE_PRERELEASE: ${{ github.event.release.prerelease }}
+          RELEASE_PUBLISHED_AT: ${{ github.event.release.published_at }}
+          RELEASE_BODY: ${{ github.event.release.body }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release-asset"
+          gh release download "$RELEASE_TAG" --repo "$REPO" --pattern 'WhisterAnimatedSetup-*.exe' --dir "$RUNNER_TEMP/release-asset"
+          installer="$(find "$RUNNER_TEMP/release-asset" -maxdepth 1 -type f -name 'WhisterAnimatedSetup-*.exe' | head -n 1)"
+          if [ -z "$installer" ]; then
+            echo "Release $RELEASE_TAG has no WhisterAnimatedSetup-*.exe asset." >&2
+            exit 1
+          fi
+          asset_name="$(basename "$installer")"
+          version="${asset_name#WhisterAnimatedSetup-}"
+          version="${version%.exe}"
+          sha256="$(sha256sum "$installer" | awk '{print $1}')"
+          size="$(wc -c < "$installer" | tr -d ' ')"
+          asset_url="$(gh api "repos/$REPO/releases/tags/$RELEASE_TAG" --jq ".assets[] | select(.name == \"$asset_name\") | .browser_download_url")"
+          macos_url="$(gh api "repos/$REPO/releases/tags/$RELEASE_TAG" --jq '[.assets[] | select(.name | test("(?i)mac|dmg")) | .browser_download_url][0] // empty')"
+          channel="beta"
+          if printf '%s' "$RELEASE_BODY" | grep -qi '^channel: stable'; then
+            channel="stable"
+          elif printf '%s' "$RELEASE_NAME" | grep -qi 'stable'; then
+            channel="stable"
+          elif printf '%s' "$RELEASE_NAME" | grep -qi 'beta'; then
+            channel="beta"
+          fi
+          {
+            echo "version=$version"
+            echo "sha256=$sha256"
+            echo "size=$size"
+            echo "windows_url=$asset_url"
+            echo "channel=$channel"
+            if [ -n "$macos_url" ]; then
+              echo "macos_url=$macos_url"
+            else
+              echo "macos_url="
+            fi
+          } >> "$GITHUB_OUTPUT"
+          echo "installer_name=$asset_name" >> "$GITHUB_OUTPUT"
+        id: asset
+
+      - name: Send the website release event
+        if: steps.app.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          VERSION: ${{ steps.asset.outputs.version }}
+          TAG: ${{ github.event.release.tag_name }}
+          NAME: ${{ github.event.release.name }}
+          CHANNEL: ${{ steps.asset.outputs.channel }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+          WINDOWS_URL: ${{ steps.asset.outputs.windows_url }}
+          WINDOWS_SHA256: ${{ steps.asset.outputs.sha256 }}
+          WINDOWS_SIZE: ${{ steps.asset.outputs.size }}
+          MACOS_URL: ${{ steps.asset.outputs.macos_url }}
+          RELEASE_URL: ${{ github.event.release.html_url }}
+          PUBLISHED_AT: ${{ github.event.release.published_at }}
+        run: |
+          set -euo pipefail
+          python3 - << 'PY'
+          import json, os, urllib.request
+          macos = os.environ.get("MACOS_URL") or None
+          payload = {
+              "event_type": "whister-release-published",
+              "client_payload": {
+                  "version": os.environ["VERSION"],
+                  "tag": os.environ["TAG"],
+                  "name": os.environ["NAME"],
+                  "channel": os.environ["CHANNEL"],
+                  "prerelease": os.environ["PRERELEASE"].lower() == "true",
+                  "windows_installer_url": os.environ["WINDOWS_URL"],
+                  "windows_installer_sha256": os.environ["WINDOWS_SHA256"],
+                  "windows_installer_size": int(os.environ["WINDOWS_SIZE"]),
+                  "macos_installer_url": macos,
+                  "release_url": os.environ["RELEASE_URL"],
+                  "published_at": os.environ["PUBLISHED_AT"],
+              },
+          }
+          request = urllib.request.Request(
+              "https://api.github.com/repos/joshhowis2013-ctrl/Whister-BETA-/dispatches",
+              data=json.dumps(payload).encode(),
+              headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "User-Agent": "whister-releases",
+              },
+              method="POST",
+          )
+          with urllib.request.urlopen(request) as response:
+              if response.status not in (200, 204):
+                  raise SystemExit(f"repository_dispatch failed: {response.status}")
+          print("Dispatched whister-release-published to Whister-BETA-.")
+          PY

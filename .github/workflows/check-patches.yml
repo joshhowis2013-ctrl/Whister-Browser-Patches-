@@ -7,6 +7,7 @@ on:
     paths:
       - 'patches/common/**'
       - 'patches/160.0.8171.0/**'
+      - 'patches/158.0.8127.37/**'
       - 'patches/Get-WhisterPatchPath.ps1'
       - '.github/workflows/check-patches.yml'
       - '.github/scripts/check-chromium-patches.ps1'
@@ -14,6 +15,7 @@ on:
     paths:
       - 'patches/common/**'
       - 'patches/160.0.8171.0/**'
+      - 'patches/158.0.8127.37/**'
       - 'patches/Get-WhisterPatchPath.ps1'
       - '.github/workflows/check-patches.yml'
       - '.github/scripts/check-chromium-patches.ps1'
@@ -30,8 +32,15 @@ jobs:
     permissions:
       contents: read
       issues: write
+    strategy:
+      fail-fast: false
+      matrix:
+        chromium_ref:
+          - ${{ github.event.inputs.chromium_ref || 'main' }}
+          - '160.0.8171.0'
+          - '158.0.8127.37'
     env:
-      CHROMIUM_REF: ${{ github.event.inputs.chromium_ref || 'main' }}
+      CHROMIUM_REF: ${{ matrix.chromium_ref }}
     steps:
       - name: Disable CRLF conversion
         run: git config --global core.autocrlf false
