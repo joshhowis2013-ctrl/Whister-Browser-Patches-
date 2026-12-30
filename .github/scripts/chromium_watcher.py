@@ -503,9 +503,15 @@ def render_issue_body(
 
     result = None
     if patch_results:
-        result = normalize_patch_result(
-            patch_results.get(target) or (patch_results.get("results") or {}).get(target)
-        )
+        channel_results = patch_results.get("channels") or {}
+        for plan in channel_plans:
+            if plan.get("channel") in channel_results:
+                result = normalize_patch_result(channel_results[plan["channel"]])
+                break
+        if result is None:
+            result = normalize_patch_result(
+                patch_results.get(target) or (patch_results.get("results") or {}).get(target)
+            )
     lines.extend(["", "## Patch check", ""])
     if log_url:
         lines.append(f"Log: {log_url}")
@@ -867,6 +873,16 @@ def cmd_detect(args: argparse.Namespace) -> int:
             "needs_update": "true" if detection["needs_update"] else "false",
             "targets": ",".join(detection["targets"]),
             "checks": ",".join(detection.get("checks") or []),
+            "matrix": json.dumps(
+                {
+                    "include": [
+                        {"channel": plan["channel"], "target": plan["target"]}
+                        for plan in detection["channels"]
+                        if plan.get("newer") and plan.get("target")
+                    ]
+                },
+                separators=(",", ":"),
+            ),
             "stable_current": detection["current"]["stable"],
             "beta_current": detection["current"]["beta"],
             "stable_latest": str(detection["latest"].get("Stable") or ""),
@@ -926,6 +942,12 @@ SUMMARY_ROW_RE = re.compile(
 )
 
 
+def _strip_actions_prefix(line: str) -> str:
+    line = line.strip()
+    line = re.sub(r"^##\[(?:error|warning|group|endgroup)\]\s*", "", line)
+    return line.strip()
+
+
 def parse_patch_check_output(
     ref: str,
     log_text: str,
@@ -933,15 +955,11 @@ def parse_patch_check_output(
     exit_code: int = 0,
     channel: str = "",
 ) -> dict[str, Any]:
-    """Turn check-chromium-patches.ps1 output into the watcher's JSON report.
-
-    Compatible with both the current independent --check script on master and
-    the sequential build-order series used by PR #19.
-    """
+    """Turn check-chromium-patches.ps1 output into the watcher's JSON report."""
     patches: list[dict[str, str]] = []
     source = summary_text or log_text
     for raw_line in source.splitlines():
-        line = raw_line.strip()
+        line = _strip_actions_prefix(raw_line)
         match = SUMMARY_ROW_RE.match(line)
         if not match:
             continue
@@ -965,31 +983,47 @@ def parse_patch_check_output(
 
     if not patches:
         current = None
+        seen: set[str] = set()
+
+        def mark_pass(name: str | None) -> None:
+            if not name or name in seen:
+                return
+            patches.append({"name": name, "result": "pass", "detail": "applies"})
+            seen.add(name)
+
         for raw_line in log_text.splitlines():
-            line = raw_line.strip()
+            line = _strip_actions_prefix(raw_line)
             started = re.match(r"^(?:Checking|Applying) (?P<name>\S+\.patch)\b", line)
             if started:
+                mark_pass(current)
                 current = started.group("name")
                 continue
             skipped = re.match(r"^Skipping deferred patch: (?P<name>\S+\.patch)", line)
             if skipped:
-                patches.append(
-                    {"name": skipped.group("name"), "result": "skipped", "detail": "deferred"}
-                )
-                continue
-            if current and ("Patch no longer applies" in line or "Patch series no longer applies" in line or line.startswith("error:")):
-                patches.append({"name": current, "result": "fail", "detail": line})
+                mark_pass(current)
                 current = None
-        if "All enabled patches apply." in log_text:
-            known = {item["name"] for item in patches}
-            for match in re.finditer(r"^(?:Checking|Applying) (?P<name>\S+\.patch)\b", log_text, re.M):
-                name = match.group("name")
-                if name not in known:
-                    patches.append({"name": name, "result": "pass", "detail": "applies"})
-                    known.add(name)
+                name = skipped.group("name")
+                if name not in seen:
+                    patches.append({"name": name, "result": "skipped", "detail": "deferred"})
+                    seen.add(name)
+                continue
+            if current and (
+                "Patch no longer applies" in line
+                or "Patch series no longer applies" in line
+                or line.startswith("error:")
+            ):
+                if current not in seen:
+                    patches.append({"name": current, "result": "fail", "detail": line})
+                    seen.add(current)
+                current = None
+        if current and "All enabled patches apply." in log_text:
+            mark_pass(current)
 
     failed = [item["name"] for item in patches if item["result"] == "fail"]
-    fail_line = re.search(r"Patch check failed for: (?P<names>.+)", log_text)
+    fail_line = re.search(
+        r"Patch check failed for: (?P<names>.+)",
+        log_text + "\n" + summary_text,
+    )
     if fail_line:
         for name in [part.strip() for part in fail_line.group("names").split(",") if part.strip()]:
             if name not in failed:
@@ -998,7 +1032,13 @@ def parse_patch_check_output(
                 patches.append({"name": name, "result": "fail", "detail": "git apply failed"})
 
     sha_match = re.search(r"Checked out Chromium \S+ at (?P<sha>[0-9a-f]{7,40})", log_text)
-    ok = exit_code == 0 and not failed and "All enabled patches apply." in (log_text + "\n" + summary_text)
+    combined = log_text + "\n" + summary_text
+    ok = (not failed) and (
+        "All enabled patches apply." in combined
+        or (exit_code == 0 and bool(patches) and all(item["result"] != "fail" for item in patches))
+    )
+    if failed:
+        ok = False
     if exit_code != 0 and not failed and not patches:
         failed = ["(patch check)"]
         patches.append(
@@ -1020,11 +1060,16 @@ def parse_patch_check_output(
     }
 
 
+def read_text_file(path: str | Path) -> str:
+    data = Path(path).read_bytes()
+    if data.startswith(b"\xff\xfe") or data.startswith(b"\xfe\xff"):
+        return data.decode("utf-16")
+    return data.decode("utf-8-sig", errors="replace")
+
+
 def cmd_parse_patch_log(args: argparse.Namespace) -> int:
-    log_text = Path(args.log).read_text(encoding="utf-8-sig", errors="replace") if args.log else ""
-    summary_text = (
-        Path(args.summary).read_text(encoding="utf-8-sig", errors="replace") if args.summary and Path(args.summary).exists() else ""
-    )
+    log_text = read_text_file(args.log) if args.log else ""
+    summary_text = read_text_file(args.summary) if args.summary and Path(args.summary).exists() else ""
     result = parse_patch_check_output(
         ref=args.ref,
         log_text=log_text,
@@ -1134,6 +1179,30 @@ def cmd_self_test(_: argparse.Namespace) -> int:
     assert parsed["ok"] is False
     assert parsed["failed"] == ["whister_ubo.patch"]
     assert any(item["name"] == "disable_telemetry.patch" and item["result"] == "skipped" for item in parsed["patches"])
+
+    fixture = Path(__file__).resolve().parent / "testdata" / "patch-check-stable-160.0.8195.45.log"
+    real = parse_patch_check_output(
+        "160.0.8195.45",
+        fixture.read_text(encoding="utf-8"),
+        "",
+        exit_code=1,
+        channel="stable",
+    )
+    assert real["ok"] is False
+    assert real["failed"] == ["degoogle_missing_api_keys_infobar.patch"]
+    assert real["sha"] == "c939902b6dafdbe4085a31c5703569f2efd56588"
+    assert any(
+        item["name"] == "custom_omnibox_placeholder.patch" and item["result"] == "pass"
+        for item in real["patches"]
+    )
+    assert any(
+        item["name"] == "degoogle_missing_api_keys_infobar.patch" and item["result"] == "fail"
+        for item in real["patches"]
+    )
+    assert any(
+        item["name"] == "disable_telemetry.patch" and item["result"] == "skipped"
+        for item in real["patches"]
+    )
 
     sequential_summary = """
 | Patch | Result |
