@@ -66,7 +66,8 @@ jobs:
             'scripts/Publish-WhisterRelease.ps1',
             'updater/scripts/Sign-WhisterLocalInstaller.ps1',
             'updater/scripts/New-WhisterUpdateManifest.ps1',
-            '.github/scripts/check-chromium-patches.ps1'
+            '.github/scripts/check-chromium-patches.ps1',
+            'tests/UpdateAndBuild.Tests.ps1'
           )
           foreach ($script in $scripts) {
             $errors = $null
@@ -80,4 +81,22 @@ jobs:
               $errors | Format-List
               exit 1
             }
+          }
+
+      - name: Test build script helpers
+        shell: pwsh
+        run: |
+          Install-Module Pester -MinimumVersion 5.5.0 -Scope CurrentUser -Force -SkipPublisherCheck
+          Import-Module Pester
+          $result = Invoke-Pester -Path tests/UpdateAndBuild.Tests.ps1 -PassThru
+          if ($result.FailedCount -gt 0) { exit 1 }
+
+      - name: Analyze build script
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -SkipPublisherCheck
+          $findings = Invoke-ScriptAnalyzer -Path update_and_build.ps1 -Severity Error
+          if ($findings) {
+            $findings | Format-Table -AutoSize
+            exit 1
           }

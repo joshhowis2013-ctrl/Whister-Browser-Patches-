@@ -23,7 +23,17 @@ Run the build script from PowerShell after fetching Chromium into
 ```powershell
 .\update_and_build.ps1 -Channel stable
 .\update_and_build.ps1 -Channel beta
+.\update_and_build.ps1 -Channel beta -DryRun
+.\update_and_build.ps1 -Channel beta -Resume
 ```
+
+The script checks for `git`, `gclient`, `gn`, `autoninja`, and free disk space
+before the long steps. It skips `gclient sync` and patch reapplication when the
+Chromium checkout is already at the pinned commit with the same patch set.
+A failed patch restores the checkout to its pre-patch state. A successful build
+keeps `out\StableRelease` or `out\BetaRelease` so packaging and the next
+incremental build still work. Use `-NoCleanup` to leave a failed patch in place,
+and `-DeepClean` to remove `obj` and `gen` after a successful build.
 
 ## Experimental animated installer
 
