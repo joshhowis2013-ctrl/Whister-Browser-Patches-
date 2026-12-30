@@ -118,13 +118,13 @@ function folderBlock(folder, nested) {
     return body;
   }
   return `<li>
-    <a href="/${folder}/">/${folder}/</a>
+    <a href="/${folder}/">📁 /${folder}/</a>
     ${body}
   </li>`;
 }
 
 function pageHtml(kind) {
-  const heading = kind === "root" ? "Whister uBlock filter lists" : `/${kind}/`;
+  const heading = kind === "root" ? "Whister uBlock filter lists" : `📁 /${kind}/`;
   const intro = kind === "root"
     ? "This host publishes Whister’s own lists and cached copies of uBlock Origin lists. Each mirrored file keeps its upstream source and license."
     : `Files in <code>/${kind}/</code>. Include files are loaded automatically when uBlock Origin reads the parent list.`;
