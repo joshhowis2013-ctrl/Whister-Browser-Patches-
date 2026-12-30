@@ -492,7 +492,7 @@ function Get-WhisterManagedRelativePaths {
     )) {
         [void]$paths.Add($logo)
     }
-    foreach ($name in @("settings.html", "settings.css", "settings.js", "setup.html", "index.html", "style.css", "app.js", "whister-logo.png", "blocker.html")) {
+    foreach ($name in @("settings.html", "settings.css", "settings.js", "setup.html", "index.html", "style.css", "app.js", "whister-logo.png", "whister-setup-logo.png", "browser-logos/chrome.svg", "browser-logos/firefox.svg", "browser-logos/edge.svg", "browser-logos/brave.svg", "browser-logos/helium.svg", "browser-logos/vivaldi.svg", "browser-logos/opera.svg", "browser-logos/opera-gx.svg", "fonts/dm-sans-latin.woff2", "fonts/space-grotesk-latin.woff2", "fonts/OFL-DM-Sans.txt", "fonts/OFL-Space-Grotesk.txt", "blocker.html")) {
         [void]$paths.Add("chrome/browser/resources/whister_new_tab/$name")
     }
     return @($paths)
@@ -868,12 +868,17 @@ try {
             if (Test-Path (Join-Path $WhisterNewTabDest "blocker.html")) {
                 Remove-Item -LiteralPath (Join-Path $WhisterNewTabDest "blocker.html") -Force
             }
-            foreach ($FileName in @("settings.html", "settings.css", "settings.js", "setup.html", "index.html", "style.css", "app.js", "whister-logo.png")) {
+            foreach ($FileName in @("settings.html", "settings.css", "settings.js", "setup.html", "index.html", "style.css", "app.js", "whister-logo.png", "whister-setup-logo.png", "browser-logos/chrome.svg", "browser-logos/firefox.svg", "browser-logos/edge.svg", "browser-logos/brave.svg", "browser-logos/helium.svg", "browser-logos/vivaldi.svg", "browser-logos/opera.svg", "browser-logos/opera-gx.svg", "fonts/dm-sans-latin.woff2", "fonts/space-grotesk-latin.woff2", "fonts/OFL-DM-Sans.txt", "fonts/OFL-Space-Grotesk.txt")) {
                 $SourceFile = Join-Path $WhisterNewTabSrc $FileName
                 if (-not (Test-Path $SourceFile)) {
                     throw "Required Whister settings asset is missing: $SourceFile"
                 }
-                Copy-Item -Path $SourceFile -Destination $WhisterNewTabDest -Force
+                $DestinationFile = Join-Path $WhisterNewTabDest $FileName
+                $DestinationDir = Split-Path -Parent $DestinationFile
+                if (-not (Test-Path $DestinationDir)) {
+                    New-Item -ItemType Directory -Path $DestinationDir -Force | Out-Null
+                }
+                Copy-Item -Path $SourceFile -Destination $DestinationFile -Force
             }
             Get-ChildItem -Path "$MyRepoDir\overlay" -Force | ForEach-Object {
                 Copy-Item -Path $_.FullName -Destination $ChromiumSrcDir -Recurse -Force

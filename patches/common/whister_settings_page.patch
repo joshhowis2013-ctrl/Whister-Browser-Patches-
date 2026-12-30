@@ -15,7 +15,7 @@ diff --git a/chrome/browser/ui/webui/chrome_web_ui_configs.cc b/chrome/browser/u
 diff --git a/chrome/browser/browser_resources.grd b/chrome/browser/browser_resources.grd
 --- a/chrome/browser/browser_resources.grd
 +++ b/chrome/browser/browser_resources.grd
-@@ -106,2 +106,9 @@
+@@ -106,2 +106,20 @@
        <include name="IDR_AD_NETWORK_HASHES" file="resources\ad_networks.dat" type="BINDATA" />
 +      <include name="IDR_WHISTER_SETTINGS_HTML" file="resources\whister_new_tab\settings.html" type="BINDATA" />
 +      <include name="IDR_WHISTER_SETTINGS_CSS" file="resources\whister_new_tab\settings.css" type="BINDATA" />
@@ -25,6 +25,17 @@ diff --git a/chrome/browser/browser_resources.grd b/chrome/browser/browser_resou
 +      <include name="IDR_WHISTER_NEW_TAB_CSS" file="resources\whister_new_tab\style.css" type="BINDATA" />
 +      <include name="IDR_WHISTER_NEW_TAB_JS" file="resources\whister_new_tab\app.js" type="BINDATA" />
 +      <include name="IDR_WHISTER_NEW_TAB_LOGO" file="resources\whister_new_tab\whister-logo.png" type="BINDATA" />
++      <include name="IDR_WHISTER_SETUP_LOGO" file="resources\whister_new_tab\whister-setup-logo.png" type="BINDATA" />
++      <include name="IDR_WHISTER_SETUP_BROWSER_CHROME" file="resources\whister_new_tab\browser-logos\chrome.svg" type="BINDATA" />
++      <include name="IDR_WHISTER_SETUP_BROWSER_FIREFOX" file="resources\whister_new_tab\browser-logos\firefox.svg" type="BINDATA" />
++      <include name="IDR_WHISTER_SETUP_BROWSER_EDGE" file="resources\whister_new_tab\browser-logos\edge.svg" type="BINDATA" />
++      <include name="IDR_WHISTER_SETUP_BROWSER_BRAVE" file="resources\whister_new_tab\browser-logos\brave.svg" type="BINDATA" />
++      <include name="IDR_WHISTER_SETUP_BROWSER_HELIUM" file="resources\whister_new_tab\browser-logos\helium.svg" type="BINDATA" />
++      <include name="IDR_WHISTER_SETUP_BROWSER_VIVALDI" file="resources\whister_new_tab\browser-logos\vivaldi.svg" type="BINDATA" />
++      <include name="IDR_WHISTER_SETUP_BROWSER_OPERA" file="resources\whister_new_tab\browser-logos\opera.svg" type="BINDATA" />
++      <include name="IDR_WHISTER_SETUP_BROWSER_OPERA_GX" file="resources\whister_new_tab\browser-logos\opera-gx.svg" type="BINDATA" />
++      <include name="IDR_WHISTER_SETUP_FONT_DM_SANS" file="resources\whister_new_tab\fonts\dm-sans-latin.woff2" type="BINDATA" />
++      <include name="IDR_WHISTER_SETUP_FONT_SPACE_GROTESK" file="resources\whister_new_tab\fonts\space-grotesk-latin.woff2" type="BINDATA" />
        <if expr="is_chromeos">
 diff --git a/chrome/browser/ui/startup/startup_browser_creator_impl.cc b/chrome/browser/ui/startup/startup_browser_creator_impl.cc
 --- a/chrome/browser/ui/startup/startup_browser_creator_impl.cc

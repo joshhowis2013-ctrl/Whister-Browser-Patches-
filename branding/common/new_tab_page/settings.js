@@ -39,6 +39,7 @@ window.whisterSettings = {
         select.appendChild(option);
       }
     }
+    renderEngineTiles(engines);
   },
 
   onSettings(values) {
@@ -94,6 +95,80 @@ window.whisterSettings = {
         installRow.hidden = true;
         break;
     }
+  },
+
+  onInstalledBrowsers(browsers) {
+    renderDetectedBrowsers(Array.isArray(browsers) ? browsers : []);
+  },
+
+  onBrowserImport(result) {
+    const status = document.getElementById('browser-import-status');
+    if (!status || !result) return;
+    status.textContent = result.message || (result.ok ? 'Import finished.' : 'Import failed.');
+  },
+
+  onBangsDownload(result) {
+    const statusText = document.getElementById('bangs-status');
+    const button = document.getElementById('bangs-download');
+    if (!statusText || !button || !result) return;
+    const status = result.status || 'error';
+    statusText.dataset.state = status;
+    statusText.textContent = result.message || 'Could not update bangs. You can continue.';
+    button.disabled = status === 'running';
+    if (Number.isFinite(result.count)) {
+      window.whisterBangCount = result.count;
+      if (status === 'success' && document.body.dataset.step === '5') {
+        animateBangCount(result.count, false);
+      } else if (document.body.dataset.step === '5') {
+        animateBangCount(result.count, true);
+      }
+    }
+  },
+
+  onUBlockFilterListUpdate(result) {
+    const statusText = document.getElementById('ublock-filter-status');
+    const button = document.getElementById('ublock-filter-update');
+    if (!statusText || !button || !result) return;
+
+    const status = result.status || 'error';
+    if (status === 'unavailable') {
+      window.whisterFilterRetries = (window.whisterFilterRetries || 0) + 1;
+      if (window.whisterFilterRetries <= 8) {
+        statusText.dataset.state = 'running';
+        statusText.textContent = result.message || 'uBlock Origin is still starting…';
+        button.disabled = true;
+        window.clearTimeout(window.whisterFilterPoll);
+        window.whisterFilterPoll = window.setTimeout(() => {
+          sendMessage('startUBlockFilterListUpdate');
+        }, 500);
+        return;
+      }
+    } else {
+      window.whisterFilterRetries = 0;
+    }
+    statusText.dataset.state = status === 'unavailable' ? 'error' : status;
+    statusText.textContent = result.message || 'Could not update filter lists. You can continue.';
+    button.disabled = status === 'running';
+    if (status === 'running') {
+      window.clearTimeout(window.whisterFilterPoll);
+      window.whisterFilterPoll = window.setTimeout(() => {
+        sendMessage('getUBlockFilterListUpdateStatus');
+      }, 600);
+      if (!window.whisterFilterTimeoutArmed) {
+        window.whisterFilterTimeoutArmed = true;
+        window.whisterFilterTimeout = window.setTimeout(() => {
+          if (statusText.dataset.state === 'running') {
+            statusText.dataset.state = 'error';
+            statusText.textContent = 'The filter list download is taking too long. You can continue, and uBlock Origin will retry later.';
+            button.disabled = false;
+          }
+        }, 180000);
+      }
+      return;
+    }
+    window.clearTimeout(window.whisterFilterPoll);
+    window.clearTimeout(window.whisterFilterTimeout);
+    window.whisterFilterTimeoutArmed = false;
   },
 
   onUpdateDownloadResult(status, version, hash) {
@@ -152,6 +227,14 @@ for (const el of controls) {
 sendMessage('getSettings');
 sendMessage('getAboutInfo');
 sendMessage('getSearchEngines');
+if (document.getElementById('engine-tiles') && !(window.chrome && typeof window.chrome.send === 'function')) {
+  renderEngineTiles([
+    { id: 1, name: 'Google', selected: true },
+    { id: 2, name: 'Bing', selected: false },
+    { id: 3, name: 'DuckDuckGo', selected: false },
+    { id: 4, name: 'Brave', selected: false }
+  ]);
+}
 
 for (const select of document.querySelectorAll('select.engine')) {
   select.addEventListener('change', () => {
@@ -196,8 +279,202 @@ if (installUpdateButton) {
 const steps = Array.from(document.querySelectorAll('.step'));
 let currentStep = 0;
 
+const importHelp = {
+  chrome: 'In Chrome, open chrome://password-manager/settings, then Export passwords and Download file.',
+  'chrome-beta': 'In Chrome Beta, open chrome://password-manager/settings, then Export passwords and Download file.',
+  edge: 'In Edge, open Passwords, use the more menu, and choose Export passwords. Bookmarks can come in through Open Import.',
+  brave: 'In Brave, open brave://password-manager/settings, then Export passwords and Download file.',
+  helium: 'Helium uses the Chromium password page. Open its password manager settings and export a CSV.',
+  vivaldi: 'In Vivaldi, open vivaldi://password-manager/settings and export passwords.',
+  opera: 'In Opera, open Settings, Privacy & security, Passwords, then Export passwords.',
+  'opera-gx': 'In Opera GX, open Settings, Privacy & security, Passwords, then Export passwords.',
+  firefox: 'Firefox passwords can come in through Open Import. You can also export them from about:logins if you prefer a CSV.'
+};
+
+const browserLogoFiles = {
+  chrome: 'browser-logos/chrome.svg',
+  'chrome-beta': 'browser-logos/chrome.svg',
+  firefox: 'browser-logos/firefox.svg',
+  edge: 'browser-logos/edge.svg',
+  brave: 'browser-logos/brave.svg',
+  helium: 'browser-logos/helium.svg',
+  vivaldi: 'browser-logos/vivaldi.svg',
+  opera: 'browser-logos/opera.svg',
+  'opera-gx': 'browser-logos/opera-gx.svg'
+};
+
+function browserLogoSrc(browser) {
+  const icon = browser && browser.iconDataUrl;
+  if (typeof icon === 'string' && icon.startsWith('data:image/png;base64,')) {
+    return icon;
+  }
+  return browserLogoFiles[browser && browser.id] || '';
+}
+
+function browserLogoImage(browser, className) {
+  const src = browserLogoSrc(browser);
+  if (!src) return null;
+  const image = document.createElement('img');
+  image.className = className;
+  image.src = src;
+  image.alt = '';
+  image.width = 28;
+  image.height = 28;
+  return image;
+}
+
+function renderImportScene(browsers) {
+  const sources = document.getElementById('import-sources');
+  const flows = document.getElementById('import-flows');
+  if (!sources || !flows) return;
+  sources.replaceChildren();
+  flows.replaceChildren();
+  const shown = (browsers || []).slice(0, 3);
+  const size = 58;
+  shown.forEach((browser, index) => {
+    const y = shown.length === 1 ? 131 : 34 + index * 90;
+    const x = 42;
+    const ns = 'http://www.w3.org/2000/svg';
+    const group = document.createElementNS(ns, 'g');
+    group.setAttribute('class', 'flow-browser');
+    const src = browserLogoSrc(browser);
+    if (src) {
+      const image = document.createElementNS(ns, 'image');
+      image.setAttribute('href', src);
+      image.setAttribute('x', String(x));
+      image.setAttribute('y', String(y));
+      image.setAttribute('width', String(size));
+      image.setAttribute('height', String(size));
+      image.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      group.appendChild(image);
+    }
+    sources.appendChild(group);
+    const path = document.createElementNS(ns, 'path');
+    const startX = x + size + 10;
+    const startY = y + size / 2;
+    path.setAttribute('class', 'flow-line');
+    path.setAttribute('d', `M${startX} ${startY} C${startX + 62} ${startY} 236 153 286 153`);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', '#7dd3fc');
+    path.setAttribute('stroke-opacity', '.72');
+    path.setAttribute('stroke-width', '2');
+    path.setAttribute('stroke-linecap', 'round');
+    flows.appendChild(path);
+  });
+}
+
+function fillImportHelp(browsers) {
+  const root = document.getElementById('import-help-steps');
+  if (!root) return;
+  root.replaceChildren();
+  const list = document.createElement('ol');
+  const items = (browsers && browsers.length)
+    ? browsers
+    : [{ id: '', name: 'Your other browser' }];
+  for (const browser of items) {
+    const item = document.createElement('li');
+    item.textContent = (browser.name ? browser.name + ': ' : '') + (importHelp[browser.id] || 'Export passwords to a CSV file from that browser, then import the file in Whister.');
+    list.appendChild(item);
+  }
+  root.appendChild(list);
+}
+
+function renderDetectedBrowsers(browsers) {
+  const root = document.getElementById('browser-detect');
+  if (!root) return;
+  window.whisterDetectedBrowsers = browsers;
+  renderImportScene(browsers);
+  fillImportHelp(browsers);
+  root.replaceChildren();
+  const status = document.createElement('p');
+  status.id = 'browser-import-status';
+  status.className = 'setup-aside';
+  if (!browsers) {
+    status.textContent = 'Browser detection runs in Whister. You can still import bookmarks from an HTML file.';
+    root.appendChild(status);
+    return;
+  }
+  if (!browsers.length) {
+    status.textContent = 'No installed browsers were found. You can import bookmarks from an HTML file.';
+    root.appendChild(status);
+    return;
+  }
+  for (const browser of browsers) {
+    const row = document.createElement('div');
+    row.className = 'browser-row';
+    const logo = browserLogoImage(browser, 'browser-logo');
+    const text = document.createElement('span');
+    const name = document.createElement('b');
+    name.textContent = browser.name;
+    const detail = document.createElement('small');
+    if (browser.importKind === 'importer') {
+      detail.textContent = browser.id === 'firefox'
+        ? 'Bookmarks, history, and passwords'
+        : 'Bookmarks';
+    } else {
+      detail.textContent = 'Bookmarks';
+    }
+    text.append(name, detail);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'secondary-link';
+    if (browser.importKind === 'importer') {
+      button.textContent = 'Open Import';
+      button.addEventListener('click', () => {
+        if (!sendMessage('navigateToUrl', ['whister://settings/importData'])) {
+          window.open('whister://settings/importData', '_blank');
+        }
+      });
+    } else {
+      button.textContent = 'Import bookmarks';
+      button.addEventListener('click', () => {
+        status.textContent = 'Importing bookmarks from ' + browser.name + '…';
+        button.disabled = true;
+        if (!sendMessage('importBrowserBookmarks', [browser.id])) {
+          status.textContent = 'Bookmark import is available in Whister.';
+          button.disabled = false;
+        }
+      });
+    }
+    if (logo) row.append(logo);
+    row.append(text, button);
+    root.appendChild(row);
+  }
+  root.appendChild(status);
+}
+
+function renderEngineTiles(engines) {
+  const root = document.getElementById('engine-tiles');
+  if (!root) return;
+  root.replaceChildren();
+  for (const engine of engines) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'engine-tile';
+    button.dataset.id = String(engine.id);
+    button.setAttribute('aria-pressed', engine.selected ? 'true' : 'false');
+    const mark = document.createElement('span');
+    mark.className = 'engine-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.textContent = (engine.name || '?').trim().charAt(0).toUpperCase();
+    const label = document.createElement('span');
+    label.textContent = engine.name;
+    button.append(mark, label);
+    button.addEventListener('click', () => {
+      sendMessage('setSearchEngine', [Number(engine.id)]);
+      for (const tile of root.querySelectorAll('.engine-tile')) {
+        tile.setAttribute('aria-pressed', tile === button ? 'true' : 'false');
+      }
+      const select = document.querySelector('select.engine');
+      if (select) select.value = String(engine.id);
+    });
+    root.appendChild(button);
+  }
+}
+
 function showStep(index) {
   currentStep = Math.max(0, Math.min(steps.length - 1, index));
+  document.body.dataset.step = String(currentStep);
   steps.forEach((step, stepIndex) => {
     step.hidden = stepIndex !== currentStep;
   });
@@ -212,6 +489,40 @@ function showStep(index) {
     progress.setAttribute('aria-valuenow', String(currentStep + 1));
     progress.setAttribute('aria-valuetext', `Step ${currentStep + 1} of ${steps.length}`);
   }
+  const count = document.getElementById('setup-count');
+  if (count) {
+    count.textContent = `${currentStep + 1} of ${steps.length}`;
+  }
+  document.body.classList.toggle('shield-live', currentStep === 4);
+  if (currentStep === 5) {
+    animateBangCount(window.whisterBangCount || 9973, true);
+  }
+}
+
+const bangCountFormatter = new Intl.NumberFormat('en-US');
+let bangCountFrame = 0;
+function animateBangCount(target, fromZero) {
+  const el = document.getElementById('bang-count-value');
+  if (!el || !Number.isFinite(target)) return;
+  window.clearTimeout(bangCountFrame);
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const end = Math.max(0, Math.round(target));
+  if (reduceMotion) {
+    el.textContent = bangCountFormatter.format(end);
+    return;
+  }
+  const startValue = fromZero ? 0 : Number(String(el.textContent).replace(/[^0-9]/g, '')) || 0;
+  const started = performance.now();
+  const duration = 1100;
+  const tick = (now) => {
+    const t = Math.min(1, (now - started) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    const value = Math.round(startValue + (end - startValue) * eased);
+    el.textContent = bangCountFormatter.format(value);
+    if (t < 1) bangCountFrame = window.setTimeout(() => tick(performance.now()), 16);
+  };
+  el.textContent = bangCountFormatter.format(startValue);
+  tick(started);
 }
 
 if (steps.length) {
@@ -227,7 +538,107 @@ if (steps.length) {
   for (const button of document.querySelectorAll('[data-back]')) {
     button.addEventListener('click', () => showStep(currentStep - 1));
   }
-  showStep(0);
+
+  const intro = document.getElementById('setup-intro');
+  const setupMain = document.querySelector('.setup main');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let introDone = false;
+  function finishIntro() {
+    if (introDone) return;
+    introDone = true;
+    if (intro) intro.remove();
+    document.body.classList.remove('setup-intro-active');
+    if (setupMain) setupMain.removeAttribute('aria-hidden');
+    showStep(0);
+  }
+  if (!intro || reduceMotion) {
+    finishIntro();
+  } else {
+    const skip = document.getElementById('setup-intro-skip');
+    if (skip) skip.focus({ preventScroll: true });
+    const leave = () => {
+      if (introDone || intro.classList.contains('is-leaving')) return;
+      intro.classList.add('is-leaving');
+      document.body.classList.remove('setup-intro-active');
+      window.setTimeout(finishIntro, 420);
+    };
+    if (skip) skip.addEventListener('click', leave);
+    intro.addEventListener('click', (event) => {
+      if (event.target === intro) leave();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') leave();
+    });
+    window.setTimeout(leave, 2100);
+  }
+}
+
+const filterUpdateButton = document.getElementById('ublock-filter-update');
+if (filterUpdateButton) {
+  filterUpdateButton.addEventListener('click', () => {
+    const statusText = document.getElementById('ublock-filter-status');
+    filterUpdateButton.disabled = true;
+    window.whisterFilterRetries = 0;
+    window.whisterFilterTimeoutArmed = false;
+    window.clearTimeout(window.whisterFilterTimeout);
+    if (statusText) {
+      statusText.dataset.state = 'running';
+      statusText.textContent = 'Downloading the latest uBlock Origin filter lists…';
+    }
+    if (!sendMessage('startUBlockFilterListUpdate')) {
+      if (statusText) {
+        statusText.dataset.state = 'error';
+        statusText.textContent = 'Filter list updates are available in Whister setup. You can continue.';
+      }
+      filterUpdateButton.disabled = false;
+    }
+  });
+}
+
+const bangsDownloadButton = document.getElementById('bangs-download');
+if (bangsDownloadButton) {
+  bangsDownloadButton.addEventListener('click', () => {
+    const statusText = document.getElementById('bangs-status');
+    bangsDownloadButton.disabled = true;
+    if (statusText) {
+      statusText.dataset.state = 'running';
+      statusText.textContent = 'Updating bangs…';
+    }
+    if (!sendMessage('startBangsDownload')) {
+      if (statusText) {
+        statusText.dataset.state = 'error';
+        statusText.textContent = 'Bangs updates are available in Whister setup. You can continue.';
+      }
+      bangsDownloadButton.disabled = false;
+    }
+  });
+}
+
+const importHelpOpen = document.getElementById('import-help-open');
+const importHelpDialog = document.getElementById('import-help');
+if (importHelpOpen && importHelpDialog) {
+  fillImportHelp(window.whisterDetectedBrowsers || null);
+  importHelpOpen.addEventListener('click', () => {
+    fillImportHelp(window.whisterDetectedBrowsers || null);
+    if (typeof importHelpDialog.showModal === 'function') {
+      importHelpDialog.showModal();
+    } else {
+      importHelpDialog.setAttribute('open', '');
+    }
+    const close = importHelpDialog.querySelector('button');
+    if (close) close.focus();
+  });
+  importHelpDialog.addEventListener('click', (event) => {
+    if (event.target === importHelpDialog) importHelpDialog.close();
+  });
+  for (const link of importHelpDialog.querySelectorAll('a[data-webui-navigate]')) {
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      if (!sendMessage('navigateToUrl', [link.href])) {
+        window.open(link.href, '_blank');
+      }
+    });
+  }
 }
 
 const finishButton = document.getElementById('finish');
@@ -274,4 +685,13 @@ if (filter) {
     }
     empty.hidden = anyVisible;
   });
+}
+
+if (document.getElementById('browser-detect')) {
+  if (!sendMessage('detectInstalledBrowsers')) {
+    renderDetectedBrowsers(null);
+  }
+}
+if (document.getElementById('bangs-download')) {
+  sendMessage('getBangsDownloadStatus');
 }

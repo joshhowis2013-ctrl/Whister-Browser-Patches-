@@ -1,7 +1,12 @@
 #include "chrome/browser/ui/webui/whister/whister_settings_handler.h"
+#include "chrome/browser/ui/webui/whister/whister_bangs.h"
+#include "chrome/browser/ui/webui/whister/whister_browser_import.h"
 #include <array>
 #include <algorithm>
+#include <memory>
+#include <optional>
 #include <string_view>
+#include <vector>
 
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/storage_partition.h"
@@ -15,6 +20,7 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/task/thread_pool.h"
 #include "base/files/file_path.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/strings/string_number_conversions.h"
@@ -34,9 +40,20 @@
 #include "components/search_engines/template_url_service.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_contents.h"
+#include "extensions/browser/extension_api_frame_id_map.h"
+#include "extensions/browser/extension_host.h"
+#include "extensions/browser/extension_registry.h"
 #include "extensions/browser/external_install_info.h"
+#include "extensions/browser/process_manager.h"
+#include "extensions/browser/script_executor.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/manifest.h"
+#include "extensions/common/mojom/code_injection.mojom.h"
+#include "extensions/common/mojom/execution_world.mojom.h"
+#include "extensions/common/mojom/host_id.mojom.h"
+#include "extensions/common/mojom/match_origin_as_fallback.mojom-shared.h"
+#include "extensions/common/mojom/run_location.mojom-shared.h"
+#include "third_party/blink/public/mojom/script/script_evaluation_params.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/window_open_disposition.h"
 #include "url/gurl.h"
@@ -49,6 +66,8 @@ namespace whister {
 
     namespace {
 
+    constexpr char kUBlockOriginExtensionId[] =
+        "hoganoibjngfmjnnniladdmgmkkigmaj";
     constexpr char kUpdateManifestUrl[] =
         "https://beta-updates.whisterbrowser.com/win/beta/manifest.json";
     constexpr char kUpdateHost[] = "beta-updates.whisterbrowser.com";
@@ -203,6 +222,35 @@ namespace whister {
             "getBookmarks",
             base::BindRepeating(&WhisterSettingsHandler::HandleGetBookmarks,
                 base::Unretained(this)));
+        web_ui()->RegisterMessageCallback(
+            "startUBlockFilterListUpdate",
+            base::BindRepeating(
+                &WhisterSettingsHandler::HandleStartUBlockFilterListUpdate,
+                base::Unretained(this)));
+        web_ui()->RegisterMessageCallback(
+            "getUBlockFilterListUpdateStatus",
+            base::BindRepeating(
+                &WhisterSettingsHandler::HandleGetUBlockFilterListUpdateStatus,
+                base::Unretained(this)));
+        web_ui()->RegisterMessageCallback(
+            "detectInstalledBrowsers",
+            base::BindRepeating(
+                &WhisterSettingsHandler::HandleDetectInstalledBrowsers,
+                base::Unretained(this)));
+        web_ui()->RegisterMessageCallback(
+            "importBrowserBookmarks",
+            base::BindRepeating(
+                &WhisterSettingsHandler::HandleImportBrowserBookmarks,
+                base::Unretained(this)));
+        web_ui()->RegisterMessageCallback(
+            "startBangsDownload",
+            base::BindRepeating(&WhisterSettingsHandler::HandleStartBangsDownload,
+                base::Unretained(this)));
+        web_ui()->RegisterMessageCallback(
+            "getBangsDownloadStatus",
+            base::BindRepeating(
+                &WhisterSettingsHandler::HandleGetBangsDownloadStatus,
+                base::Unretained(this)));
     }
 
     void WhisterSettingsHandler::HandleNavigateToUrl(
@@ -215,7 +263,9 @@ namespace whister {
         const bool allowed_internal_page =
             (url.SchemeIs("chrome") &&
              (url.host() == "whister-settings" ||
-              (url.host() == "settings" && url.path() == "/"))) ||
+              url.host() == "password-manager" ||
+              (url.host() == "settings" &&
+               (url.path() == "/" || url.path() == "/importData")))) ||
             (url.SchemeIs("chrome-extension") &&
              url.host() == "hoganoibjngfmjnnniladdmgmkkigmaj" &&
              url.path() == "/dashboard.html") ||
@@ -424,9 +474,281 @@ namespace whister {
         SendBookmarks();
     }
 
+    void WhisterSettingsHandler::HandleDetectInstalledBrowsers(
+        const base::ListValue& args) {
+        AllowJavascript();
+        const base::FilePath own_user_data_dir =
+            Profile::FromWebUI(web_ui())->GetPath().DirName();
+        base::ThreadPool::PostTaskAndReplyWithResult(
+            FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+            base::BindOnce(
+                [](base::FilePath own_user_data_dir) {
+                    return whister::DetectedBrowsersToValue(
+                        whister::DetectInstalledBrowsers(own_user_data_dir));
+                },
+                own_user_data_dir),
+            base::BindOnce(&WhisterSettingsHandler::OnInstalledBrowsersDetected,
+                           base::Unretained(this)));
+    }
+
+    void WhisterSettingsHandler::OnInstalledBrowsersDetected(
+        base::ListValue browsers) {
+        if (!IsJavascriptAllowed()) {
+            return;
+        }
+        web_ui()->CallJavascriptFunctionUnsafe(
+            "whisterSettings.onInstalledBrowsers", browsers);
+    }
+
+    void WhisterSettingsHandler::HandleImportBrowserBookmarks(
+        const base::ListValue& args) {
+        AllowJavascript();
+        if (args.size() != 1 || !args[0].is_string()) {
+            return;
+        }
+        const std::string browser_id = args[0].GetString();
+        base::ThreadPool::PostTaskAndReplyWithResult(
+            FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+            base::BindOnce(
+                [](std::string id, base::FilePath own_user_data_dir) {
+                    base::DictValue result;
+                    const std::vector<whister::DetectedBrowser> browsers =
+                        whister::DetectInstalledBrowsers(own_user_data_dir);
+                    const whister::DetectedBrowser* browser =
+                        whister::FindDetectedBrowser(browsers, id);
+                    std::string json;
+                    if (!browser ||
+                        !whister::ReadChromiumBookmarksJson(*browser, &json)) {
+                        result.Set("ok", false);
+                        return result;
+                    }
+                    result.Set("ok", true);
+                    result.Set("id", browser->id);
+                    result.Set("name", browser->name);
+                    result.Set("json", json);
+                    return result;
+                },
+                browser_id,
+                Profile::FromWebUI(web_ui())->GetPath().DirName()),
+            base::BindOnce(
+                [](WhisterSettingsHandler* handler, base::DictValue found) {
+                    const std::string* id = found.FindString("id");
+                    const std::string* name = found.FindString("name");
+                    const std::string* json = found.FindString("json");
+                    if (!found.FindBool("ok").value_or(false) || !id || !name ||
+                        !json) {
+                        handler->OnBrowserBookmarksRead("", "", "");
+                        return;
+                    }
+                    handler->OnBrowserBookmarksRead(*id, *name, *json);
+                },
+                base::Unretained(this)));
+    }
+
+    void WhisterSettingsHandler::OnBrowserBookmarksRead(std::string browser_id,
+                                                        std::string browser_name,
+                                                        std::string json) {
+        if (!IsJavascriptAllowed()) {
+            return;
+        }
+        if (browser_id.empty() || json.empty()) {
+            base::DictValue result;
+            result.Set("ok", false);
+            result.Set("message",
+                       "No bookmarks file was found. Export bookmarks to HTML and use Import.");
+            web_ui()->CallJavascriptFunctionUnsafe(
+                "whisterSettings.onBrowserImport", result);
+            return;
+        }
+        bookmarks::BookmarkModel* model =
+            BookmarkModelFactory::GetForBrowserContext(
+                Profile::FromWebUI(web_ui()));
+        if (!model || !model->loaded()) {
+            base::DictValue result;
+            result.Set("ok", false);
+            result.Set("message", "Bookmarks are still loading. Try again.");
+            web_ui()->CallJavascriptFunctionUnsafe(
+                "whisterSettings.onBrowserImport", result);
+            return;
+        }
+        FinishBrowserBookmarkImport(browser_name, json);
+    }
+
+    void WhisterSettingsHandler::FinishBrowserBookmarkImport(
+        const std::string& browser_name,
+        const std::string& json) {
+        bookmarks::BookmarkModel* model =
+            BookmarkModelFactory::GetForBrowserContext(
+                Profile::FromWebUI(web_ui()));
+        const int added =
+            whister::ImportChromiumBookmarksJson(model, browser_name, json);
+        base::DictValue result;
+        result.Set("ok", added >= 0);
+        result.Set("count", added < 0 ? 0 : added);
+        if (added < 0) {
+            result.Set("message", "The bookmarks file could not be read.");
+        } else if (added == 0) {
+            result.Set("message", "No bookmarks were found in that browser.");
+        } else {
+            result.Set("message", "Imported " + base::NumberToString(added) +
+                                      " bookmarks from " + browser_name + ".");
+        }
+        web_ui()->CallJavascriptFunctionUnsafe(
+            "whisterSettings.onBrowserImport", result);
+    }
+
     void WhisterSettingsHandler::OnJavascriptDisallowed() {
         bookmarks_request_pending_ = false;
         bookmark_model_observation_.Reset();
+        ublock_script_pending_ = false;
+        ublock_script_executor_.reset();
+    }
+
+    base::DictValue WhisterSettingsHandler::ParseUBlockFilterListUpdateResult(
+        const base::Value& value) {
+        base::DictValue result;
+        result.Set("status", "error");
+        result.Set("message",
+                   "Could not talk to uBlock Origin. You can continue.");
+        if (!value.is_string()) {
+            return result;
+        }
+        std::optional<base::Value> parsed =
+            base::JSONReader::Read(value.GetString(), 0);
+        if (!parsed || !parsed->is_dict()) {
+            return result;
+        }
+        return std::move(*parsed).TakeDict();
+    }
+
+    void WhisterSettingsHandler::SendUBlockFilterListUpdate(
+        base::DictValue result) {
+        if (!IsJavascriptAllowed()) {
+            return;
+        }
+        web_ui()->CallJavascriptFunctionUnsafe(
+            "whisterSettings.onUBlockFilterListUpdate", result);
+    }
+
+    void WhisterSettingsHandler::OnUBlockBackgroundScriptFinished(
+        base::OnceCallback<void(base::DictValue)> callback,
+        std::vector<extensions::ScriptExecutor::FrameResult> frame_results) {
+        ublock_script_pending_ = false;
+        if (frame_results.empty() || !frame_results[0].error.empty()) {
+            base::DictValue result;
+            result.Set("status", "error");
+            result.Set("message",
+                       "uBlock Origin is not ready yet. You can continue.");
+            std::move(callback).Run(std::move(result));
+            return;
+        }
+        std::move(callback).Run(
+            ParseUBlockFilterListUpdateResult(frame_results[0].value));
+    }
+
+    void WhisterSettingsHandler::ExecuteUBlockBackgroundScript(
+        const std::string& script,
+        base::OnceCallback<void(base::DictValue)> callback) {
+        if (ublock_script_pending_) {
+            base::DictValue result;
+            result.Set("status", "running");
+            result.Set("message",
+                       "Downloading the latest uBlock Origin filter lists…");
+            std::move(callback).Run(std::move(result));
+            return;
+        }
+
+        Profile* profile = Profile::FromWebUI(web_ui());
+        extensions::ExtensionRegistry* registry =
+            extensions::ExtensionRegistry::Get(profile);
+        const extensions::Extension* extension =
+            registry ? registry->enabled_extensions().GetByID(
+                           kUBlockOriginExtensionId)
+                     : nullptr;
+        extensions::ProcessManager* process_manager =
+            extensions::ProcessManager::Get(profile);
+        extensions::ExtensionHost* host =
+            process_manager ? process_manager->GetBackgroundHostForExtension(
+                                  kUBlockOriginExtensionId)
+                            : nullptr;
+        if (!extension || !host || !host->host_contents()) {
+            base::DictValue result;
+            result.Set("status", "unavailable");
+            result.Set("message",
+                       "uBlock Origin is still starting. You can retry or continue.");
+            std::move(callback).Run(std::move(result));
+            return;
+        }
+
+        std::vector<extensions::mojom::JSSourcePtr> sources;
+        sources.push_back(extensions::mojom::JSSource::New(script, GURL()));
+        auto injection = extensions::mojom::CodeInjection::NewJs(
+            extensions::mojom::JSInjection::New(
+                std::move(sources),
+                extensions::mojom::ExecutionWorld::kMain,
+                /*world_id=*/std::nullopt,
+                blink::mojom::WantResultOption::kWantResult,
+                blink::mojom::UserActivationOption::kDoNotActivate,
+                blink::mojom::PromiseResultOption::kDoNotWait));
+
+        ublock_script_pending_ = true;
+        ublock_script_executor_ =
+            std::make_unique<extensions::ScriptExecutor>(host->host_contents());
+        ublock_script_executor_->ExecuteScript(
+            extensions::mojom::HostID(
+                extensions::mojom::HostID::HostType::kExtensions,
+                kUBlockOriginExtensionId),
+            std::move(injection),
+            extensions::ScriptExecutor::SPECIFIED_FRAMES,
+            {extensions::ExtensionApiFrameIdMap::kTopFrameId},
+            extensions::mojom::MatchOriginAsFallbackBehavior::kNever,
+            extensions::mojom::RunLocation::kDocumentIdle,
+            extensions::ScriptExecutor::DEFAULT_PROCESS, GURL(),
+            base::BindOnce(
+                &WhisterSettingsHandler::OnUBlockBackgroundScriptFinished,
+                base::Unretained(this), std::move(callback)));
+    }
+
+    void WhisterSettingsHandler::HandleStartUBlockFilterListUpdate(
+        const base::ListValue& args) {
+        AllowJavascript();
+        ExecuteUBlockBackgroundScript(
+            "(function(){"
+            "try{"
+            "var api=self.µBlock;"
+            "if(!api||typeof api.whisterStartFilterListUpdate!=='function'){"
+            "return JSON.stringify({status:'unavailable',"
+            "message:'uBlock Origin is still starting. You can retry or continue.'});"
+            "}"
+            "return JSON.stringify(api.whisterStartFilterListUpdate());"
+            "}catch(e){"
+            "return JSON.stringify({status:'error',"
+            "message:'Could not start the filter list download. You can continue.'});"
+            "}"
+            "})()",
+            base::BindOnce(&WhisterSettingsHandler::SendUBlockFilterListUpdate,
+                           base::Unretained(this)));
+    }
+
+    void WhisterSettingsHandler::HandleGetUBlockFilterListUpdateStatus(
+        const base::ListValue& args) {
+        AllowJavascript();
+        ExecuteUBlockBackgroundScript(
+            "(function(){"
+            "try{"
+            "var api=self.µBlock;"
+            "if(!api||typeof api.whisterGetFilterListUpdateStatus!=='function'){"
+            "return JSON.stringify({status:'unavailable',"
+            "message:'uBlock Origin is still starting. You can retry or continue.'});"
+            "}"
+            "return JSON.stringify(api.whisterGetFilterListUpdateStatus());"
+            "}catch(e){"
+            "return JSON.stringify({status:'error',"
+            "message:'Could not read the filter list download status. You can continue.'});"
+            "}"
+            "})()",
+            base::BindOnce(&WhisterSettingsHandler::SendUBlockFilterListUpdate,
+                           base::Unretained(this)));
     }
 
     void WhisterSettingsHandler::CheckForUpdates(
@@ -654,5 +976,139 @@ namespace whister {
 
 
 
+
+    void WhisterSettingsHandler::SendBangsDownloadStatus(base::DictValue result) {
+        if (!IsJavascriptAllowed()) {
+            return;
+        }
+        web_ui()->CallJavascriptFunctionUnsafe(
+            "whisterSettings.onBangsDownload", result);
+    }
+
+    void WhisterSettingsHandler::HandleGetBangsDownloadStatus(
+        const base::ListValue& args) {
+        AllowJavascript();
+        if (bangs_download_status_.empty()) {
+            base::DictValue result;
+            const base::FilePath store = whister::BangsStorePath(
+                Profile::FromWebUI(web_ui())->GetPath());
+            std::vector<whister::BangEntry> bangs;
+            if (whister::ReadBangsStore(store, &bangs)) {
+                result.Set("status", "success");
+                result.Set("count", static_cast<int>(bangs.size()));
+                result.Set("message",
+                           "The latest bangs directory is saved for Whister.");
+            } else {
+                result.Set("status", "idle");
+                result.Set("count", whister::kRecordedBangCount);
+                result.Set("message",
+                           "Using the bangs included with this build.");
+            }
+            SendBangsDownloadStatus(std::move(result));
+            return;
+        }
+        SendBangsDownloadStatus(bangs_download_status_.Clone());
+    }
+
+    void WhisterSettingsHandler::HandleStartBangsDownload(
+        const base::ListValue& args) {
+        AllowJavascript();
+        if (bangs_download_running_) {
+            base::DictValue result;
+            result.Set("status", "running");
+            result.Set("message", "Updating bangs…");
+            SendBangsDownloadStatus(std::move(result));
+            return;
+        }
+        bangs_download_running_ = true;
+        bangs_download_status_.Set("status", "running");
+        bangs_download_status_.Set("message", "Updating bangs…");
+
+        auto request = std::make_unique<network::ResourceRequest>();
+        request->url = GURL(whister::kBangsDirectoryUrl);
+        request->method = "GET";
+        request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+        bangs_loader_ = network::SimpleURLLoader::Create(
+            std::move(request),
+            net::DefineNetworkTrafficAnnotation("whister_bangs_directory", R"(
+              semantics {
+                sender: "Whister Bangs Directory"
+                description: "Downloads the public Whister bangs directory."
+                trigger: "The user selects Update bangs on the setup bangs step."
+                data: "No user data. The request retrieves a public JSON file."
+                destination: OTHER
+              }
+              policy {
+                cookies_allowed: NO
+                setting: "This download is initiated by the user."
+                policy_exception_justification:
+                  "The bangs directory is a public file chosen by the user."
+              })"));
+        bangs_loader_->DownloadToString(
+            web_ui()
+                ->GetWebContents()
+                ->GetBrowserContext()
+                ->GetDefaultStoragePartition()
+                ->GetURLLoaderFactoryForBrowserProcess()
+                .get(),
+            base::BindOnce(&WhisterSettingsHandler::OnBangsDownloaded,
+                           base::Unretained(this)),
+            whister::kMaximumBangsDownloadBytes);
+        SendBangsDownloadStatus(bangs_download_status_.Clone());
+    }
+
+    void WhisterSettingsHandler::OnBangsDownloaded(
+        std::optional<std::string> response_body) {
+        bangs_loader_.reset();
+        if (!response_body) {
+            base::DictValue result;
+            result.Set("status", "error");
+            result.Set("message",
+                       "Could not download the bangs directory. You can continue.");
+            FinishBangsDownload(std::move(result));
+            return;
+        }
+
+        const base::FilePath profile_path =
+            Profile::FromWebUI(web_ui())->GetPath();
+        const std::string json = *response_body;
+        base::ThreadPool::PostTaskAndReplyWithResult(
+            FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+            base::BindOnce(
+                [](base::FilePath profile_path, std::string json) {
+                    base::DictValue result;
+                    std::vector<whister::BangEntry> bangs;
+                    std::string error;
+                    if (!whister::ParseAndValidateBangsJson(json, &bangs,
+                                                            &error) ||
+                        !whister::WriteBangsStore(
+                            whister::BangsStorePath(profile_path), bangs)) {
+                        result.Set("status", "error");
+                        result.Set("message",
+                                   error.empty()
+                                       ? "The bangs directory could not be saved."
+                                       : error);
+                        return result;
+                    }
+                    result.Set("status", "success");
+                    result.Set("count", static_cast<int>(bangs.size()));
+                    result.Set(
+                        "message",
+                        "The latest bangs directory was saved for Whister.");
+                    return result;
+                },
+                profile_path, json),
+            base::BindOnce(
+                [](WhisterSettingsHandler* handler, base::DictValue result) {
+                    handler->FinishBangsDownload(std::move(result));
+                },
+                base::Unretained(this)));
+    }
+
+    void WhisterSettingsHandler::FinishBangsDownload(base::DictValue result) {
+        bangs_download_running_ = false;
+        bangs_download_status_ = result.Clone();
+        SendBangsDownloadStatus(std::move(result));
+    }
 
 }  // namespace whister
