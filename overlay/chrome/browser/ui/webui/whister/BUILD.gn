@@ -1,5 +1,7 @@
 source_set("whister") {
   sources = [
+    "whister_browser_import.cc",
+    "whister_browser_import.h",
     "whister_settings_handler.cc",
     "whister_settings_handler.h",
     "whister_settings_ui.cc",

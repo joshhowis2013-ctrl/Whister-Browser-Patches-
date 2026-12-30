@@ -1,4 +1,5 @@
 #include "chrome/browser/ui/webui/whister/whister_settings_handler.h"
+#include "chrome/browser/ui/webui/whister/whister_browser_import.h"
 #include <array>
 #include <algorithm>
 #include <optional>
@@ -17,6 +18,7 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/task/thread_pool.h"
 #include "base/files/file_path.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/strings/string_number_conversions.h"
@@ -227,6 +229,16 @@ namespace whister {
             "getUBlockFilterListUpdateStatus",
             base::BindRepeating(
                 &WhisterSettingsHandler::HandleGetUBlockFilterListUpdateStatus,
+                base::Unretained(this)));
+        web_ui()->RegisterMessageCallback(
+            "detectInstalledBrowsers",
+            base::BindRepeating(
+                &WhisterSettingsHandler::HandleDetectInstalledBrowsers,
+                base::Unretained(this)));
+        web_ui()->RegisterMessageCallback(
+            "importBrowserBookmarks",
+            base::BindRepeating(
+                &WhisterSettingsHandler::HandleImportBrowserBookmarks,
                 base::Unretained(this)));
     }
 
@@ -447,6 +459,124 @@ namespace whister {
         bookmarks_request_pending_ = false;
         bookmark_model_observation_.Reset();
         SendBookmarks();
+    }
+
+    void WhisterSettingsHandler::HandleDetectInstalledBrowsers(
+        const base::ListValue& args) {
+        AllowJavascript();
+        base::ThreadPool::PostTaskAndReplyWithResult(
+            FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+            base::BindOnce([]() {
+                return whister::DetectedBrowsersToValue(
+                    whister::DetectInstalledBrowsers());
+            }),
+            base::BindOnce(&WhisterSettingsHandler::OnInstalledBrowsersDetected,
+                           base::Unretained(this)));
+    }
+
+    void WhisterSettingsHandler::OnInstalledBrowsersDetected(
+        base::ListValue browsers) {
+        if (!IsJavascriptAllowed()) {
+            return;
+        }
+        web_ui()->CallJavascriptFunctionUnsafe(
+            "whisterSettings.onInstalledBrowsers", browsers);
+    }
+
+    void WhisterSettingsHandler::HandleImportBrowserBookmarks(
+        const base::ListValue& args) {
+        AllowJavascript();
+        if (args.size() != 1 || !args[0].is_string()) {
+            return;
+        }
+        const std::string browser_id = args[0].GetString();
+        base::ThreadPool::PostTaskAndReplyWithResult(
+            FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+            base::BindOnce(
+                [](std::string id) {
+                    base::DictValue result;
+                    const std::vector<whister::DetectedBrowser> browsers =
+                        whister::DetectInstalledBrowsers();
+                    const whister::DetectedBrowser* browser =
+                        whister::FindDetectedBrowser(browsers, id);
+                    std::string json;
+                    if (!browser ||
+                        !whister::ReadChromiumBookmarksJson(*browser, &json)) {
+                        result.Set("ok", false);
+                        return result;
+                    }
+                    result.Set("ok", true);
+                    result.Set("id", browser->id);
+                    result.Set("name", browser->name);
+                    result.Set("json", json);
+                    return result;
+                },
+                browser_id),
+            base::BindOnce(
+                [](WhisterSettingsHandler* handler, base::DictValue found) {
+                    const std::string* id = found.FindString("id");
+                    const std::string* name = found.FindString("name");
+                    const std::string* json = found.FindString("json");
+                    if (!found.FindBool("ok").value_or(false) || !id || !name ||
+                        !json) {
+                        handler->OnBrowserBookmarksRead("", "", "");
+                        return;
+                    }
+                    handler->OnBrowserBookmarksRead(*id, *name, *json);
+                },
+                base::Unretained(this)));
+    }
+
+    void WhisterSettingsHandler::OnBrowserBookmarksRead(std::string browser_id,
+                                                        std::string browser_name,
+                                                        std::string json) {
+        if (!IsJavascriptAllowed()) {
+            return;
+        }
+        if (browser_id.empty() || json.empty()) {
+            base::DictValue result;
+            result.Set("ok", false);
+            result.Set("message",
+                       "No bookmarks file was found. Export bookmarks to HTML and use Import.");
+            web_ui()->CallJavascriptFunctionUnsafe(
+                "whisterSettings.onBrowserImport", result);
+            return;
+        }
+        bookmarks::BookmarkModel* model =
+            BookmarkModelFactory::GetForBrowserContext(
+                Profile::FromWebUI(web_ui()));
+        if (!model || !model->loaded()) {
+            base::DictValue result;
+            result.Set("ok", false);
+            result.Set("message", "Bookmarks are still loading. Try again.");
+            web_ui()->CallJavascriptFunctionUnsafe(
+                "whisterSettings.onBrowserImport", result);
+            return;
+        }
+        FinishBrowserBookmarkImport(browser_name, json);
+    }
+
+    void WhisterSettingsHandler::FinishBrowserBookmarkImport(
+        const std::string& browser_name,
+        const std::string& json) {
+        bookmarks::BookmarkModel* model =
+            BookmarkModelFactory::GetForBrowserContext(
+                Profile::FromWebUI(web_ui()));
+        const int added =
+            whister::ImportChromiumBookmarksJson(model, browser_name, json);
+        base::DictValue result;
+        result.Set("ok", added >= 0);
+        result.Set("count", added < 0 ? 0 : added);
+        if (added < 0) {
+            result.Set("message", "The bookmarks file could not be read.");
+        } else if (added == 0) {
+            result.Set("message", "No bookmarks were found in that browser.");
+        } else {
+            result.Set("message", "Imported " + base::NumberToString(added) +
+                                      " bookmarks from " + browser_name + ".");
+        }
+        web_ui()->CallJavascriptFunctionUnsafe(
+            "whisterSettings.onBrowserImport", result);
     }
 
     void WhisterSettingsHandler::OnJavascriptDisallowed() {

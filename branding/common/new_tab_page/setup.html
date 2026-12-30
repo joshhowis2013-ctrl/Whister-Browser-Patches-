@@ -15,10 +15,10 @@
   <main aria-labelledby="setup-title" aria-hidden="true">
     <div class="setup-top">
       <p class="setup-kicker"><span class="setup-logo" aria-hidden="true"><img src="whister-setup-logo.png" alt="" width="56" height="55"></span>Whister</p>
-      <p class="setup-count" id="setup-count">1 of 6</p>
+      <p class="setup-count" id="setup-count">1 of 8</p>
     </div>
     <div class="dots" aria-label="Setup progress">
-      <span aria-label="Welcome"></span><span aria-label="Default browser"></span><span aria-label="Search engine"></span><span aria-label="Import"></span><span aria-label="Filter lists"></span><span aria-label="Finish"></span>
+      <span aria-label="Welcome"></span><span aria-label="Default browser"></span><span aria-label="Search engine"></span><span aria-label="Import"></span><span aria-label="Filter lists"></span><span aria-label="Bangs"></span><span aria-label="Features"></span><span aria-label="Finish"></span>
     </div>
 
     <section class="step hero step-welcome">
@@ -37,11 +37,20 @@
         <p class="setup-aside">Optional. You can do this later.</p>
         <a class="secondary-link" href="whister://settings/defaultBrowser" target="_blank">Open settings</a>
       </div>
-      <div class="step-visual visual-browser" aria-hidden="true">
-        <span class="browser-bar"></span>
-        <span class="browser-line"></span>
-        <span class="browser-line short"></span>
-        <img src="whister-setup-logo.png" alt="">
+      <div class="step-visual" aria-hidden="true">
+        <svg class="illo" viewBox="0 0 360 260" role="img">
+          <rect x="18" y="22" width="324" height="216" rx="22" fill="#171a28"/>
+          <rect x="18" y="22" width="324" height="42" rx="22" fill="#22263a"/>
+          <circle cx="44" cy="43" r="6" fill="#f87171"/>
+          <circle cx="64" cy="43" r="6" fill="#fbbf24"/>
+          <circle cx="84" cy="43" r="6" fill="#34d399"/>
+          <rect x="108" y="34" width="206" height="18" rx="9" fill="#0d0e15"/>
+          <text x="120" y="47" fill="#93c5fd" font-size="11" font-family="DM Sans, sans-serif">whister://newtab</text>
+          <rect x="42" y="86" width="150" height="14" rx="7" fill="#2a3148"/>
+          <rect x="42" y="112" width="210" height="10" rx="5" fill="#23283c"/>
+          <rect x="42" y="132" width="176" height="10" rx="5" fill="#23283c"/>
+          <image href="whister-setup-logo.png" x="236" y="128" width="78" height="76"/>
+        </svg>
       </div>
       <div class="actions"><button class="ghost" type="button" data-back>Back</button><button class="primary" type="button" data-next>Continue</button></div>
     </section>
@@ -56,15 +65,32 @@
     </section>
 
     <section class="step step-split step-import" hidden>
-      <div class="step-visual visual-import" aria-hidden="true">
-        <span></span><span></span><span></span>
+      <div class="step-visual" aria-hidden="true">
+        <svg class="illo illo-import" viewBox="0 0 360 280" role="img">
+          <g class="flow-browser" transform="translate(18 28)">
+            <rect width="92" height="64" rx="12" fill="#1d4ed8"/>
+            <text x="46" y="38" text-anchor="middle" fill="#fff" font-size="13" font-family="Space Grotesk, sans-serif">Chrome</text>
+          </g>
+          <g class="flow-browser" transform="translate(18 108)">
+            <rect width="92" height="64" rx="12" fill="#ea580c"/>
+            <text x="46" y="38" text-anchor="middle" fill="#fff" font-size="13" font-family="Space Grotesk, sans-serif">Firefox</text>
+          </g>
+          <g class="flow-browser" transform="translate(18 188)">
+            <rect width="92" height="64" rx="12" fill="#7c3aed"/>
+            <text x="46" y="38" text-anchor="middle" fill="#fff" font-size="13" font-family="Space Grotesk, sans-serif">Brave</text>
+          </g>
+          <path class="flow-line" d="M118 60 C170 60, 180 140, 228 140" fill="none" stroke="#93c5fd" stroke-width="2"/>
+          <path class="flow-line" d="M118 140 H228" fill="none" stroke="#c4b5fd" stroke-width="2"/>
+          <path class="flow-line" d="M118 220 C170 220, 180 140, 228 140" fill="none" stroke="#fdba74" stroke-width="2"/>
+          <image href="whister-setup-logo.png" x="236" y="96" width="96" height="94"/>
+        </svg>
       </div>
       <div class="step-copy">
         <p class="eyebrow">Import</p>
-        <h1 tabindex="-1">Import bookmarks and settings</h1>
-        <p class="lead">Opens the Import page. Nothing is imported until you confirm there.</p>
-        <p class="setup-aside">Bookmarks, history, passwords, and more.</p>
-        <a class="secondary-link" href="whister://settings/importData" target="_blank">Open Import</a>
+        <h1 tabindex="-1">Bring bookmarks with you</h1>
+        <p class="lead">Whister looks for browsers on this PC. Nothing is read until you choose Import.</p>
+        <div id="browser-detect" class="browser-detect" aria-live="polite">Looking for browsers…</div>
+        <a class="secondary-link" href="whister://settings/importData" target="_blank">Import bookmarks from HTML</a>
       </div>
       <div class="actions"><button class="ghost" type="button" data-back>Back</button><button class="primary" type="button" data-next>Continue</button></div>
     </section>
@@ -77,13 +103,64 @@
         <p class="setup-aside" id="ublock-filter-status" aria-live="polite">Not downloaded yet.</p>
         <button id="ublock-filter-update" class="secondary-link" type="button">Download</button>
       </div>
-      <div class="step-visual visual-filters" aria-hidden="true">
-        <span></span><span></span><span></span><span></span>
+      <div class="step-visual" aria-hidden="true">
+        <svg class="illo" viewBox="0 0 360 260" role="img">
+          <path d="M180 28 L292 68 V132 C292 188 246 226 180 242 C114 226 68 188 68 132 V68 Z" fill="#12352f" stroke="#2dd4bf" stroke-width="3"/>
+          <rect class="blocked-ad" x="108" y="92" width="144" height="36" rx="8" fill="#1f2937"/>
+          <text x="180" y="115" text-anchor="middle" fill="#94a3b8" font-size="13" font-family="DM Sans, sans-serif">Ad blocked</text>
+          <rect class="blocked-cookie" x="124" y="142" width="112" height="46" rx="10" fill="#1f2937"/>
+          <circle cx="148" cy="165" r="8" fill="#fbbf24"/>
+          <text x="186" y="170" text-anchor="middle" fill="#e2e8f0" font-size="12" font-family="DM Sans, sans-serif">Cookie</text>
+          <path d="M168 168 L214 168" stroke="#f87171" stroke-width="3"/>
+        </svg>
       </div>
       <div class="actions">
         <button class="ghost" type="button" data-back>Back</button>
         <button class="primary" type="button" data-next>Continue</button>
       </div>
+    </section>
+
+    <section class="step step-split step-bangs" hidden>
+      <div class="step-copy">
+        <p class="eyebrow">Bangs</p>
+        <h1 tabindex="-1">Search with a bang</h1>
+        <p class="lead">Bangs are short search shortcuts. The Whister bangs directory lists 9,973 of them, including these defaults.</p>
+        <p class="setup-aside"><code>!yt</code> YouTube · <code>!gh</code> GitHub · <code>!w</code> Wikipedia · <code>!g</code> Google · <code>!r</code> Reddit</p>
+        <a class="secondary-link" href="https://joshhowis2013-ctrl.github.io/whister-bangs-directory/" target="_blank" rel="noreferrer">Open the bangs directory</a>
+      </div>
+      <div class="step-visual" aria-hidden="true">
+        <svg class="illo" viewBox="0 0 360 260" role="img">
+          <rect x="28" y="36" width="304" height="52" rx="16" fill="#171a28"/>
+          <text x="48" y="68" fill="#93c5fd" font-size="18" font-family="Space Grotesk, sans-serif">!yt lofi beats</text>
+          <g class="bang-chip"><rect x="36" y="112" width="88" height="40" rx="12" fill="#1e293b"/><text x="80" y="137" text-anchor="middle" fill="#fff" font-size="14">!yt</text></g>
+          <g class="bang-chip"><rect x="136" y="112" width="88" height="40" rx="12" fill="#1e293b"/><text x="180" y="137" text-anchor="middle" fill="#fff" font-size="14">!gh</text></g>
+          <g class="bang-chip"><rect x="236" y="112" width="88" height="40" rx="12" fill="#1e293b"/><text x="280" y="137" text-anchor="middle" fill="#fff" font-size="14">!w</text></g>
+          <text x="180" y="196" text-anchor="middle" fill="#94a3b8" font-size="13" font-family="DM Sans, sans-serif">YouTube · GitHub · Wikipedia</text>
+        </svg>
+      </div>
+      <div class="actions"><button class="ghost" type="button" data-back>Back</button><button class="primary" type="button" data-next>Continue</button></div>
+    </section>
+
+    <section class="step step-split step-features" hidden>
+      <div class="step-visual" aria-hidden="true">
+        <svg class="illo" viewBox="0 0 360 260" role="img">
+          <rect x="24" y="28" width="200" height="150" rx="18" fill="#171a28"/>
+          <text x="44" y="62" fill="#e2e8f0" font-size="16" font-family="Space Grotesk, sans-serif">Good afternoon</text>
+          <text x="44" y="92" fill="#93c5fd" font-size="22" font-family="Space Grotesk, sans-serif">12:00</text>
+          <rect x="44" y="112" width="150" height="18" rx="9" fill="#0d0e15"/>
+          <rect x="44" y="142" width="42" height="18" rx="6" fill="#2563eb"/>
+          <rect x="244" y="48" width="92" height="92" rx="20" fill="#7f1d1d"/>
+          <text x="290" y="102" text-anchor="middle" fill="#fff" font-size="28" font-family="Space Grotesk, sans-serif">uBO</text>
+          <rect x="244" y="156" width="92" height="64" rx="16" fill="#172554"/>
+          <text x="290" y="194" text-anchor="middle" fill="#bfdbfe" font-size="13" font-family="DM Sans, sans-serif">No metrics</text>
+        </svg>
+      </div>
+      <div class="step-copy">
+        <p class="eyebrow">Also in Whister</p>
+        <h1 tabindex="-1">A few things already on</h1>
+        <p class="lead">uBlock Origin is built in. The new tab page has a greeting, clock, weather, bookmarks, and wallpapers. Whister also turns off Chromium’s metrics startup.</p>
+      </div>
+      <div class="actions"><button class="ghost" type="button" data-back>Back</button><button class="primary" type="button" data-next>Continue</button></div>
     </section>
 
     <section class="step finish step-finish" hidden>

@@ -97,6 +97,16 @@ window.whisterSettings = {
     }
   },
 
+  onInstalledBrowsers(browsers) {
+    renderDetectedBrowsers(Array.isArray(browsers) ? browsers : []);
+  },
+
+  onBrowserImport(result) {
+    const status = document.getElementById('browser-import-status');
+    if (!status || !result) return;
+    status.textContent = result.message || (result.ok ? 'Import finished.' : 'Import failed.');
+  },
+
   onUBlockFilterListUpdate(result) {
     const statusText = document.getElementById('ublock-filter-status');
     const button = document.getElementById('ublock-filter-update');
@@ -199,6 +209,11 @@ for (const el of controls) {
 sendMessage('getSettings');
 sendMessage('getAboutInfo');
 sendMessage('getSearchEngines');
+if (document.getElementById('browser-detect')) {
+  if (!sendMessage('detectInstalledBrowsers')) {
+    renderDetectedBrowsers(null);
+  }
+}
 if (document.getElementById('engine-tiles') && !(window.chrome && typeof window.chrome.send === 'function')) {
   renderEngineTiles([
     { id: 1, name: 'Google', selected: true },
@@ -250,6 +265,59 @@ if (installUpdateButton) {
 
 const steps = Array.from(document.querySelectorAll('.step'));
 let currentStep = 0;
+
+function renderDetectedBrowsers(browsers) {
+  const root = document.getElementById('browser-detect');
+  if (!root) return;
+  root.replaceChildren();
+  const status = document.createElement('p');
+  status.id = 'browser-import-status';
+  status.className = 'setup-aside';
+  if (!browsers) {
+    status.textContent = 'Browser detection runs in Whister. You can still import bookmarks from an HTML file.';
+    root.appendChild(status);
+    return;
+  }
+  if (!browsers.length) {
+    status.textContent = 'No supported browsers were found. You can import bookmarks from an HTML file.';
+    root.appendChild(status);
+    return;
+  }
+  for (const browser of browsers) {
+    const row = document.createElement('div');
+    row.className = 'browser-row';
+    const text = document.createElement('span');
+    const name = document.createElement('b');
+    name.textContent = browser.name;
+    const detail = document.createElement('small');
+    detail.textContent = browser.importKind === 'importer'
+      ? 'Opens Import for bookmarks, history, and passwords.'
+      : 'Imports bookmarks only. Passwords stay in the other browser.';
+    text.append(name, detail);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'secondary-link';
+    if (browser.importKind === 'importer') {
+      button.textContent = 'Open Import';
+      button.addEventListener('click', () => {
+        window.open('whister://settings/importData', '_blank');
+      });
+    } else {
+      button.textContent = 'Import bookmarks';
+      button.addEventListener('click', () => {
+        status.textContent = 'Importing bookmarks from ' + browser.name + '…';
+        button.disabled = true;
+        if (!sendMessage('importBrowserBookmarks', [browser.id])) {
+          status.textContent = 'Bookmark import is available in Whister.';
+          button.disabled = false;
+        }
+      });
+    }
+    row.append(text, button);
+    root.appendChild(row);
+  }
+  root.appendChild(status);
+}
 
 function renderEngineTiles(engines) {
   const root = document.getElementById('engine-tiles');

@@ -47,6 +47,14 @@ class WhisterSettingsHandler : public content::WebUIMessageHandler,
   void HandleGetBookmarks(const base::ListValue& args);
   void HandleStartUBlockFilterListUpdate(const base::ListValue& args);
   void HandleGetUBlockFilterListUpdateStatus(const base::ListValue& args);
+  void HandleDetectInstalledBrowsers(const base::ListValue& args);
+  void HandleImportBrowserBookmarks(const base::ListValue& args);
+  void OnInstalledBrowsersDetected(base::ListValue browsers);
+  void OnBrowserBookmarksRead(std::string browser_id,
+                              std::string browser_name,
+                              std::string json);
+  void FinishBrowserBookmarkImport(const std::string& browser_name,
+                                   const std::string& json);
   void ExecuteUBlockBackgroundScript(
       const std::string& script,
       base::OnceCallback<void(base::DictValue)> callback);
