@@ -81,6 +81,18 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Configure Git for Chromium on Windows
+        shell: pwsh
+        run: |
+          # Keep LF sources and patches unchanged. Chromium files are LF, and
+          # git apply fails if checkout converts them to CRLF.
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+          git config --global core.filemode false
+          git config --global core.fscache true
+          git config --global core.preloadindex true
+          git config --global branch.autosetuprebase always
+
       - name: Apply the full patch series in build order
         shell: pwsh
         env:
