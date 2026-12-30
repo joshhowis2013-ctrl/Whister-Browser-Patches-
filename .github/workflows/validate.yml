@@ -83,6 +83,9 @@ jobs:
             }
           }
 
+      - name: Test Chromium watcher
+        run: python3 .github/scripts/chromium_watcher.py self-test
+
       - name: Test build script helpers
         shell: pwsh
         run: |

@@ -9,6 +9,19 @@ on:
         description: Detect versions and print issue bodies without opening issues or PRs
         type: boolean
         default: false
+      channel:
+        description: Channel to check and, when patches pass, bump
+        type: choice
+        options:
+          - all
+          - stable
+          - beta
+        default: all
+      target_version:
+        description: Optional exact Chromium version (X.Y.Z.W). Requires channel stable or beta. Must be newer than the current pin.
+        type: string
+        required: false
+        default: ''
 
 concurrency:
   group: chromium-version-watcher
@@ -50,6 +63,9 @@ jobs:
 
       - name: Detect current and latest Chromium versions
         id: detect
+        env:
+          WHISTER_WATCHER_CHANNEL: ${{ github.event.inputs.channel }}
+          WHISTER_WATCHER_TARGET_VERSION: ${{ github.event.inputs.target_version }}
         run: python3 "${GITHUB_WORKSPACE}/.github/scripts/chromium_watcher.py" detect --output "${GITHUB_WORKSPACE}/chromium-watcher-detect.json"
 
       - name: Upload detection results
@@ -249,6 +265,9 @@ jobs:
           WHISTER_WATCHER_TOKEN_SOURCE: ${{ steps.app.outputs.token_source }}
           WHISTER_WATCHER_LOG_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           WHISTER_WATCHER_DRY_RUN: ${{ needs.detect.outputs.dry_run }}
+          WHISTER_WATCHER_EVENT: ${{ github.event_name }}
+          WHISTER_AUTO_UPDATE: ${{ vars.WHISTER_AUTO_UPDATE }}
+          WHISTER_AUTO_MERGE: ${{ vars.WHISTER_AUTO_MERGE }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -268,38 +287,21 @@ jobs:
         id: bump
         env:
           WHISTER_WATCHER_DRY_RUN: ${{ needs.detect.outputs.dry_run }}
+          WHISTER_WATCHER_EVENT: ${{ github.event_name }}
+          WHISTER_AUTO_UPDATE: ${{ vars.WHISTER_AUTO_UPDATE }}
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import json, os
-          from pathlib import Path
-
-          workspace = Path(os.environ["GITHUB_WORKSPACE"])
-          dry = os.environ.get("WHISTER_WATCHER_DRY_RUN") == "true"
-          detection = json.loads((workspace / "chromium-watcher-detect.json").read_text(encoding="utf-8-sig"))
-          patch_path = workspace / "patch-results.json"
-          patches = json.loads(patch_path.read_text(encoding="utf-8-sig")) if patch_path.exists() else {}
-          channels = {}
-          channel_results = patches.get("channels") or {}
-          results = patches.get("results") or {}
-          for plan in detection.get("channels") or []:
-              if not plan.get("newer"):
-                  continue
-              channel = plan["channel"]
-              target = plan["target"]
-              result = channel_results.get(channel) or results.get(target) or {}
-              ok = result.get("ok")
-              if ok is None:
-                  ok = result.get("Ok")
-              if ok:
-                  channels[channel] = target
-          (workspace / "bump-channels.json").write_text(json.dumps(channels) + "\n", encoding="utf-8")
-          should = (not dry) and bool(channels)
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
-              handle.write(f"needed={'true' if should else 'false'}\n")
-              handle.write("channels=" + ",".join(f"{k}={v}" for k, v in channels.items()) + "\n")
-          print("bump channels:", channels or "none")
-          PY
+          extra=()
+          if [ "${WHISTER_WATCHER_DRY_RUN}" = "true" ]; then
+            extra+=(--dry-run)
+          fi
+          python3 "${GITHUB_WORKSPACE}/.github/scripts/chromium_watcher.py" decide-bump \
+            --detection "${GITHUB_WORKSPACE}/chromium-watcher-detect.json" \
+            --patch-results "${GITHUB_WORKSPACE}/patch-results.json" \
+            --event "${WHISTER_WATCHER_EVENT}" \
+            --auto-update "${WHISTER_AUTO_UPDATE}" \
+            --output "${GITHUB_WORKSPACE}/bump-channels.json" \
+            "${extra[@]}"
 
       - name: Preserve bump inputs
         if: steps.bump.outputs.needed == 'true'
@@ -327,29 +329,20 @@ jobs:
             cp /tmp/whister-watcher/watcher-report.json "${GITHUB_WORKSPACE}/"
           fi
 
-      - name: Create or update the draft version-bump PR
+      - name: Create or update one draft version-bump PR per channel
         if: steps.bump.outputs.needed == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
-          BUMP_CHANNELS: ${{ steps.bump.outputs.channels }}
           TOKEN_SOURCE: ${{ steps.app.outputs.token_source }}
           BASE_REF: ${{ github.event.repository.default_branch }}
           REPO: ${{ github.repository }}
+          WHISTER_AUTO_MERGE: ${{ vars.WHISTER_AUTO_MERGE }}
         run: |
           set -euo pipefail
           cd "${GITHUB_WORKSPACE}"
-          python3 "${GITHUB_WORKSPACE}/.github/scripts/chromium_watcher.py" bump --channels-json "${GITHUB_WORKSPACE}/bump-channels.json"
-
-          branch="chromium-watcher/version-bump"
           git config user.name "whister-chromium-watcher"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "${branch}"
-          git add update_and_build.ps1
-          if git diff --cached --quiet; then
-            echo "Version pins already match the target; nothing to commit."
-          else
-            git commit -m "Bump Chromium version pins"
-          fi
+          git fetch origin "${BASE_REF}"
 
           note_pr_failure() {
             local reason="$1"
@@ -390,16 +383,6 @@ jobs:
           PY
           }
 
-          set +e
-          git push --force-with-lease origin "HEAD:refs/heads/${branch}"
-          push_status=$?
-          set -e
-          if [ "${push_status}" -ne 0 ]; then
-            export PR_FAILURE_REASON="git push of ${branch} failed with exit ${push_status}."
-            note_pr_failure "${PR_FAILURE_REASON}"
-            exit 0
-          fi
-
           issue_links="$(python3 - <<'PY'
           import json, os
           from pathlib import Path
@@ -419,34 +402,103 @@ jobs:
           PY
           )"
 
-          body_file="$(mktemp)"
-          {
-            echo "Automated draft PR from the Chromium version watcher."
-            echo
-            echo "This change only updates the Chromium version pins in \`update_and_build.ps1\`."
-            echo
-            echo "${issue_links}"
-            echo
-            echo "Updated channels: ${BUMP_CHANNELS}"
-            if [ "${TOKEN_SOURCE}" = "github_token" ]; then
-              echo
-              echo "Note: this PR was created with GITHUB_TOKEN, so CI will not auto-run. Re-run checks from the Actions tab or configure the whister-releases GitHub App."
-            fi
-          } > "${body_file}"
+          mapfile -t bump_lines < <(python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          mapping = json.loads((Path(os.environ["GITHUB_WORKSPACE"]) / "bump-channels.json").read_text(encoding="utf-8-sig"))
+          version_re = re.compile(r"^\d+\.\d+\.\d+\.\d+$")
+          for channel in ("stable", "beta"):
+              version = mapping.get(channel)
+              if not version:
+                  continue
+              if channel not in ("stable", "beta") or not version_re.match(str(version)):
+                  raise SystemExit(f"refusing invalid bump entry {channel}={version}")
+              print(f"{channel} {version}")
+          PY
+          )
 
-          existing="$(gh pr list --repo "${REPO}" --head "${branch}" --state open --json number,url --jq '.[0].url // empty')"
-          set +e
-          if [ -n "${existing}" ]; then
-            gh pr edit "${existing}" --title "Bump Chromium version pins" --body-file "${body_file}"
-            pr_status=$?
-          else
-            gh pr create --repo "${REPO}" --draft --base "${BASE_REF}" --head "${branch}" \
-              --title "Bump Chromium version pins" --body-file "${body_file}"
-            pr_status=$?
-          fi
-          set -e
-          if [ "${pr_status}" -ne 0 ]; then
-            export PR_FAILURE_REASON="gh pr create/edit failed with exit ${pr_status}. The repository may disallow GitHub Actions from creating pull requests."
-            note_pr_failure "${PR_FAILURE_REASON}"
-            exit 0
-          fi
+          for line in "${bump_lines[@]}"; do
+            channel="${line%% *}"
+            version="${line##* }"
+            branch="chromium-watcher/version-bump-${channel}"
+            git checkout -B "${branch}" "origin/${BASE_REF}"
+            BUMP_CHANNEL="${channel}" BUMP_VERSION="${version}" python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          Path("one-channel.json").write_text(
+              json.dumps({os.environ["BUMP_CHANNEL"]: os.environ["BUMP_VERSION"]}) + "\n",
+              encoding="utf-8",
+          )
+          PY
+            python3 "${GITHUB_WORKSPACE}/.github/scripts/chromium_watcher.py" bump --channels-json "${GITHUB_WORKSPACE}/one-channel.json"
+            git add \
+              update_and_build.ps1 \
+              tests/UpdateAndBuild.Tests.ps1 \
+              .github/workflows/check-patches.yml \
+              .github/workflows/validate.yml \
+              AGENTS.md \
+              docs/ai/chromium-bump.md \
+              docs/ai/patches.md \
+              patches/Get-WhisterPatchPath.ps1
+            if git diff --cached --quiet; then
+              echo "Version pins for ${channel} already match ${version}; nothing to commit."
+              continue
+            fi
+            git commit -m "Bump ${channel} Chromium pin to ${version}"
+
+            set +e
+            git push --force-with-lease origin "HEAD:refs/heads/${branch}"
+            push_status=$?
+            set -e
+            if [ "${push_status}" -ne 0 ]; then
+              export PR_FAILURE_REASON="git push of ${branch} failed with exit ${push_status}."
+              note_pr_failure "${PR_FAILURE_REASON}"
+              continue
+            fi
+
+            body_file="$(mktemp)"
+            {
+              echo "Automated draft PR from the Chromium version watcher."
+              echo
+              echo "This change updates the ${channel} Chromium pin and the matching pin references in the build script, tests, patch-check workflow, and docs."
+              echo "It does not edit patch files, start a Chromium build, or publish a release."
+              echo
+              echo "${issue_links}"
+              echo
+              echo "Updated channel: ${channel}=${version}"
+              if [ "${TOKEN_SOURCE}" = "github_token" ]; then
+                echo
+                echo "Note: this PR was created with GITHUB_TOKEN, so CI will not auto-run. Re-run checks from the Actions tab or configure the whister-releases GitHub App."
+              fi
+            } > "${body_file}"
+
+            existing="$(gh pr list --repo "${REPO}" --head "${branch}" --state open --json number,url --jq '.[0].url // empty')"
+            set +e
+            if [ -n "${existing}" ]; then
+              gh pr edit "${existing}" --title "Bump ${channel} Chromium pin to ${version}" --body-file "${body_file}"
+              pr_status=$?
+              pr_url="${existing}"
+            else
+              pr_url="$(gh pr create --repo "${REPO}" --draft --base "${BASE_REF}" --head "${branch}" \
+                --title "Bump ${channel} Chromium pin to ${version}" --body-file "${body_file}")"
+              pr_status=$?
+            fi
+            set -e
+            if [ "${pr_status}" -ne 0 ]; then
+              export PR_FAILURE_REASON="gh pr create/edit for ${channel} failed with exit ${pr_status}. The repository may disallow GitHub Actions from creating pull requests."
+              note_pr_failure "${PR_FAILURE_REASON}"
+              continue
+            fi
+
+            if [ "${WHISTER_AUTO_MERGE}" = "true" ]; then
+              set +e
+              gh pr ready "${pr_url}"
+              gh pr merge "${pr_url}" --auto --merge
+              merge_status=$?
+              set -e
+              if [ "${merge_status}" -ne 0 ]; then
+                export PR_FAILURE_REASON="Auto-merge was requested for ${pr_url}, but GitHub did not enable it. The pull request was left open."
+                note_pr_failure "${PR_FAILURE_REASON}"
+              fi
+            fi
+          done

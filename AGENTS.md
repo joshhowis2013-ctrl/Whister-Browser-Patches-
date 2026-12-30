@@ -52,7 +52,7 @@ directory names as the version source of truth.
 | `.github/workflows/check-patches.yml` | Applies the enabled patch series to Chromium `main` and the two pinned tags. |
 | `.github/workflows/build.yml` | Manual Windows Chromium build. |
 | `.github/workflows/build-release.yml` | Sign and publish after a successful build, or on manual dispatch. |
-| `.github/workflows/chromium-watcher.yml` | Weekly Chromium pin watcher. |
+| `.github/workflows/chromium-watcher.yml` | Weekly Chromium pin watcher. Scheduled bump pull requests stay off unless `WHISTER_AUTO_UPDATE` is `true`. |
 
 Keep Chromium source changes in patch files or in `overlay/`. Do not copy
 Chromium sources into this repository as a second tree.

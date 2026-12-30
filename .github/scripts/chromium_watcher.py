@@ -4,7 +4,9 @@
 Subcommands:
   detect     Read current pins, query Chromium Dash + Chrome Releases, write JSON.
   dry-run    Detect with live APIs and print the issue body. No GitHub writes.
-  report     Open or update tracking issues and, when patches pass, a draft PR.
+  report     Open or update tracking issues. Does not open pull requests.
+  decide-bump  Choose channels whose patches passed and whose bump is allowed.
+  bump       Update every pin location for the channels in a JSON object.
   parse-patch-log  Convert check-chromium-patches.ps1 output into JSON.
   self-test  Offline checks for version parsing, issue text, and pin bumping.
 """
@@ -16,7 +18,9 @@ import html
 import json
 import os
 import re
+import shutil
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -308,7 +312,91 @@ def plan_channel(
     )
 
 
-def detect(root: Path) -> dict[str, Any]:
+def env_flag(value: str | None) -> bool:
+    return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def bump_branch(channel: str) -> str:
+    if channel not in ("stable", "beta"):
+        raise WatcherError(f"Unknown channel {channel}")
+    return f"chromium-watcher/version-bump-{channel}"
+
+
+def bump_permitted(event_name: str, auto_update: str | None) -> bool:
+    """Manual runs can bump while the scheduled off switch is closed."""
+    if event_name == "workflow_dispatch":
+        return True
+    return event_name == "schedule" and env_flag(auto_update)
+
+
+def normalize_channel_request(channel: str | None) -> str:
+    value = (channel or "all").strip().lower() or "all"
+    if value not in {"all", "stable", "beta"}:
+        raise WatcherError(f"Channel must be all, stable, or beta, not {channel!r}")
+    return value
+
+
+def apply_dispatch_request(
+    channels: list[dict[str, Any]],
+    posts: list[dict[str, Any]],
+    channel: str,
+    target_version: str,
+) -> list[dict[str, Any]]:
+    selected = normalize_channel_request(channel)
+    requested = (target_version or "").strip()
+    if requested:
+        parse_version(requested)
+        if selected == "all":
+            raise WatcherError("target_version requires channel stable or beta")
+
+    updated = []
+    for plan in channels:
+        plan = dict(plan)
+        if selected != "all" and plan["channel"] != selected:
+            plan["newer"] = False
+            plan["skipped"] = "channel filter"
+            updated.append(plan)
+            continue
+        if not requested or plan["channel"] != selected:
+            updated.append(plan)
+            continue
+        current = plan["current"]
+        if requested == current:
+            plan["newer"] = False
+            plan["target"] = current
+            plan["skipped"] = "already on the requested version"
+            updated.append(plan)
+            continue
+        if not version_gt(requested, current):
+            raise WatcherError(
+                f"Refusing to downgrade {selected} from {current} to {requested}"
+            )
+        matching = posts_for_upgrade(posts, current, requested)
+        plan["target"] = requested
+        plan["newer"] = True
+        plan["chromium_channel"] = plan.get("chromium_channel") or "requested"
+        plan["security"] = security_summary(matching)
+        plan["release_notes"] = release_notes_url(matching, requested, current)
+        plan["matching_posts"] = [
+            {
+                "title": post.get("title"),
+                "link": post.get("link"),
+                "cves": post.get("cves") or [],
+                "security": post.get("security"),
+                "versions": post.get("versions") or [],
+            }
+            for post in matching
+        ]
+        plan.pop("skipped", None)
+        updated.append(plan)
+    return updated
+
+
+def detect(
+    root: Path,
+    channel: str = "all",
+    target_version: str = "",
+) -> dict[str, Any]:
     current = read_current_versions(root)
     dash = {
         "Stable": fetch_dash_releases("Stable"),
@@ -330,6 +418,7 @@ def detect(root: Path) -> dict[str, Any]:
         plan_channel(name, current[name], dash, posts).__dict__
         for name in ("stable", "beta")
     ]
+    channels = apply_dispatch_request(channels, posts, channel, target_version)
     targets = []
     checks = []
     for plan in channels:
@@ -339,6 +428,10 @@ def detect(root: Path) -> dict[str, Any]:
                 targets.append(plan["target"])
 
     return {
+        "request": {
+            "channel": normalize_channel_request(channel),
+            "target_version": (target_version or "").strip(),
+        },
         "current": current,
         "latest": latest,
         "dash_samples": {
@@ -529,12 +622,22 @@ def render_issue_body(
             ]
         )
     elif result.get("ok"):
-        lines.extend(
-            [
-                "",
-                "All patches applied cleanly, so the watcher opens a draft PR that only bumps the version pins.",
-            ]
-        )
+        policy = detection.get("bump_policy") or {}
+        if policy.get("allowed"):
+            lines.extend(
+                [
+                    "",
+                    "All patches applied cleanly, so the watcher opens or updates one draft PR per channel that bumps the version pins.",
+                ]
+            )
+        else:
+            lines.extend(
+                [
+                    "",
+                    "All patches applied cleanly. Automatic version bumping is off, so no pull request was opened. "
+                    "Start **Chromium version watcher** manually to prepare the bump.",
+                ]
+            )
     else:
         lines.extend(
             [
@@ -709,25 +812,171 @@ def close_superseded_issues(
     return closed
 
 
-def bump_version_pins(root: Path, channel_targets: dict[str, str]) -> bool:
-    path = root / "update_and_build.ps1"
-    text = path.read_text(encoding="utf-8")
+BUMP_PATHS = (
+    "update_and_build.ps1",
+    "tests/UpdateAndBuild.Tests.ps1",
+    ".github/workflows/check-patches.yml",
+    ".github/workflows/validate.yml",
+    "AGENTS.md",
+    "docs/ai/chromium-bump.md",
+    "docs/ai/patches.md",
+    "patches/Get-WhisterPatchPath.ps1",
+)
+
+
+def _read(root: Path, relative: str) -> str:
+    return (root / relative).read_text(encoding="utf-8")
+
+
+def _write_if_changed(root: Path, relative: str, original: str, updated: str) -> bool:
+    if updated == original:
+        return False
+    (root / relative).write_text(updated, encoding="utf-8")
+    return True
+
+
+def _replace_required(text: str, old: str, new: str, label: str) -> str:
+    if old not in text:
+        raise WatcherError(f"Could not find {label} pin {old}")
+    return text.replace(old, new)
+
+
+def _add_check_patches_override(text: str, old: str, new: str) -> str:
+    old_path = f"- 'patches/{old}/**'"
+    new_path = f"- 'patches/{new}/**'"
+    if new_path in text:
+        return text.replace(f"- '{old}'", f"- '{new}'")
+    if old_path not in text:
+        raise WatcherError(f"Could not find check-patches path filter for {old}")
+    updated = text.replace(old_path, f"{old_path}\n      {new_path}")
+    matrix_old = f"- '{old}'"
+    if matrix_old not in updated:
+        raise WatcherError(f"Could not find check-patches matrix pin {old}")
+    return updated.replace(matrix_old, f"- '{new}'")
+
+
+def _update_validate_pins(root: Path, text: str, new: str) -> str:
+    required = root / "patches" / new / "degoogle_stock_settings.patch"
+    line = f"test -f patches/{new}/degoogle_stock_settings.patch"
+    if required.is_file() and line not in text:
+        anchor = "test -f patches/common/whister_customize_chrome.patch"
+        if anchor not in text:
+            raise WatcherError("Could not find validate.yml insertion point")
+        text = text.replace(anchor, f"{anchor}\n          {line}", 1)
+    return text
+
+
+def _update_agents_pins(root: Path, text: str, channel: str, old: str, new: str) -> str:
+    pin_line = f"- {channel} pins Chromium `{old}`"
+    if pin_line not in text:
+        raise WatcherError(f"Could not find AGENTS.md {channel} pin")
+    text = text.replace(pin_line, f"- {channel} pins Chromium `{new}`", 1)
+    new_dir = root / "patches" / new
+    listing = f"- `patches/{new}/`"
+    if new_dir.is_dir() and listing not in text:
+        marker = "On current `master`, version overrides exist for:"
+        if marker not in text:
+            raise WatcherError("Could not find AGENTS.md override list")
+        text = text.replace(marker, f"{marker}\n\n{listing}: see `patches/{new}/`", 1)
+    return text
+
+
+def bump_version_pins(root: Path, channel_targets: dict[str, str]) -> list[str]:
+    """Move one or more channel pins. Refuses a downgrade. Does not edit patches."""
     current = read_current_versions(root)
-    updated = text
-    changed = False
+    changed: list[str] = []
     for channel, new_version in channel_targets.items():
+        if channel not in ("stable", "beta"):
+            raise WatcherError(f"Unknown channel {channel}")
+        parse_version(new_version)
         old = current[channel]
         if old == new_version:
             continue
+        if not version_gt(new_version, old):
+            raise WatcherError(f"Refusing to downgrade {channel} from {old} to {new_version}")
+
+        build = _read(root, "update_and_build.ps1")
         needle = f'$TargetChromiumVersion = "refs/tags/{old}"'
-        replacement = f'$TargetChromiumVersion = "refs/tags/{new_version}"'
-        if needle not in updated:
+        if needle not in build:
             raise WatcherError(f"Could not find {channel} pin {old} in update_and_build.ps1")
-        updated = updated.replace(needle, replacement, 1)
-        changed = True
-    if changed:
-        path.write_text(updated, encoding="utf-8")
-    return changed
+        # The help text, assignment, and migration list all name this pin.
+        build_updated = build.replace(old, new_version)
+        if _write_if_changed(root, "update_and_build.ps1", build, build_updated):
+            changed.append("update_and_build.ps1")
+
+        tests = _read(root, "tests/UpdateAndBuild.Tests.ps1")
+        tests_updated = _replace_required(tests, old, new_version, "Pester")
+        if _write_if_changed(root, "tests/UpdateAndBuild.Tests.ps1", tests, tests_updated):
+            changed.append("tests/UpdateAndBuild.Tests.ps1")
+
+        checks = _read(root, ".github/workflows/check-patches.yml")
+        checks_updated = _add_check_patches_override(checks, old, new_version)
+        if _write_if_changed(root, ".github/workflows/check-patches.yml", checks, checks_updated):
+            changed.append(".github/workflows/check-patches.yml")
+
+        validate = _read(root, ".github/workflows/validate.yml")
+        validate_updated = _update_validate_pins(root, validate, new_version)
+        if _write_if_changed(root, ".github/workflows/validate.yml", validate, validate_updated):
+            changed.append(".github/workflows/validate.yml")
+
+        agents = _read(root, "AGENTS.md")
+        agents_updated = _update_agents_pins(root, agents, channel, old, new_version)
+        if _write_if_changed(root, "AGENTS.md", agents, agents_updated):
+            changed.append("AGENTS.md")
+
+        bump_doc = _read(root, "docs/ai/chromium-bump.md")
+        bump_updated = _replace_required(
+            bump_doc,
+            f'{channel}: `$TargetChromiumVersion = "refs/tags/{old}"`',
+            f'{channel}: `$TargetChromiumVersion = "refs/tags/{new_version}"`',
+            "chromium-bump.md",
+        )
+        if _write_if_changed(root, "docs/ai/chromium-bump.md", bump_doc, bump_updated):
+            changed.append("docs/ai/chromium-bump.md")
+
+        patches_doc = _read(root, "docs/ai/patches.md")
+        patches_updated = patches_doc.replace(f"'{old}'", f"'{new_version}'")
+        if (root / "patches" / new_version).is_dir() and f"`patches/{new_version}/`" not in patches_updated:
+            patches_updated = patches_updated.replace(
+                f"`patches/{old}/`",
+                f"`patches/{old}/` and `patches/{new_version}/`",
+                1,
+            )
+        if _write_if_changed(root, "docs/ai/patches.md", patches_doc, patches_updated):
+            changed.append("docs/ai/patches.md")
+
+        helper = _read(root, "patches/Get-WhisterPatchPath.ps1")
+        helper_updated = helper.replace(old, new_version)
+        if _write_if_changed(root, "patches/Get-WhisterPatchPath.ps1", helper, helper_updated):
+            changed.append("patches/Get-WhisterPatchPath.ps1")
+
+        current[channel] = new_version
+    # Preserve order and uniqueness for the workflow's git add list.
+    ordered = []
+    for path in BUMP_PATHS:
+        if path in changed and path not in ordered:
+            ordered.append(path)
+    return ordered
+
+
+def channels_ready_to_bump(
+    detection: dict[str, Any],
+    patch_results: dict[str, Any],
+) -> dict[str, str]:
+    ready: dict[str, str] = {}
+    channel_results = patch_results.get("channels") or {}
+    results = patch_results.get("results") or {}
+    for plan in detection.get("channels") or []:
+        if not plan.get("newer") or not plan.get("target"):
+            continue
+        channel = plan["channel"]
+        target = plan["target"]
+        if not version_gt(target, plan["current"]):
+            continue
+        result = normalize_patch_result(channel_results.get(channel) or results.get(target))
+        if result and result.get("ok"):
+            ready[channel] = target
+    return ready
 
 
 def find_open_bump_pr(repo: str, token: str, branch: str) -> dict[str, Any] | None:
@@ -741,11 +990,17 @@ def find_open_bump_pr(repo: str, token: str, branch: str) -> dict[str, Any] | No
 
 
 def report(args: argparse.Namespace) -> int:
-    root = repo_root()
     detection = json.loads(Path(args.detection).read_text(encoding="utf-8-sig"))
     patch_results = {}
     if args.patch_results and Path(args.patch_results).exists():
         patch_results = json.loads(Path(args.patch_results).read_text(encoding="utf-8-sig"))
+    detection["bump_policy"] = {
+        "allowed": bump_permitted(
+            os.environ.get("WHISTER_WATCHER_EVENT") or "",
+            os.environ.get("WHISTER_AUTO_UPDATE"),
+        ),
+        "auto_merge": env_flag(os.environ.get("WHISTER_AUTO_MERGE")),
+    }
 
     dry_run = args.dry_run or os.environ.get("WHISTER_WATCHER_DRY_RUN") == "1"
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
@@ -819,35 +1074,13 @@ def report(args: argparse.Namespace) -> int:
         detection["current"].values(),
     )
 
-    # Open a draft PR only for channels whose patch check passed.
-    bump_channels: dict[str, str] = {}
-    for plan in detection["channels"]:
-        if not plan.get("newer"):
-            continue
-        channel_results = patch_results.get("channels") or {}
-        result = normalize_patch_result(
-            channel_results.get(plan["channel"])
-            or (patch_results.get("results") or patch_results).get(plan["target"])
-        )
-        if result and result.get("ok"):
-            bump_channels[plan["channel"]] = plan["target"]
-
+    bump_channels = channels_ready_to_bump(detection, patch_results)
     if not bump_channels:
-        print("No draft PR: patches did not apply cleanly for any newer target.")
-        return 0
-
-    if not args.prepare_branch:
-        print("Patch checks passed; branch preparation was not requested in this step.")
-        return 0
-
-    changed = bump_version_pins(root, bump_channels)
-    summary = {
-        "bump_channels": bump_channels,
-        "changed": changed,
-        "issues": {target: issue.get("html_url") for target, issue in opened.items()},
-    }
-    Path(args.output or "watcher-report.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(summary, indent=2))
+        print("No version bump: patches did not apply cleanly for any newer target.")
+    elif not detection["bump_policy"]["allowed"]:
+        print("No version bump: automatic bumping is off. A manual workflow run can still prepare it.")
+    else:
+        print("Patch checks passed for: " + ", ".join(f"{k}={v}" for k, v in bump_channels.items()))
     return 0
 
 
@@ -864,7 +1097,11 @@ def write_github_output(values: dict[str, str]) -> None:
 
 
 def cmd_detect(args: argparse.Namespace) -> int:
-    detection = detect(repo_root())
+    detection = detect(
+        repo_root(),
+        channel=args.channel or os.environ.get("WHISTER_WATCHER_CHANNEL") or "all",
+        target_version=args.target_version or os.environ.get("WHISTER_WATCHER_TARGET_VERSION") or "",
+    )
     output = Path(args.output)
     output.write_text(json.dumps(detection, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(detection, indent=2))
@@ -894,7 +1131,11 @@ def cmd_detect(args: argparse.Namespace) -> int:
 
 
 def cmd_dry_run(args: argparse.Namespace) -> int:
-    detection = detect(repo_root())
+    detection = detect(
+        repo_root(),
+        channel=args.channel or os.environ.get("WHISTER_WATCHER_CHANNEL") or "all",
+        target_version=args.target_version or os.environ.get("WHISTER_WATCHER_TARGET_VERSION") or "",
+    )
     print("=== Current pins ===")
     print(json.dumps(detection["current"], indent=2))
     print("=== Latest Chromium Dash versions ===")
@@ -912,7 +1153,8 @@ def cmd_dry_run(args: argparse.Namespace) -> int:
         return 0
     print("Would run the existing patch check against: " + ", ".join(detection["targets"]))
     print("Would open or update one tracking issue per target version.")
-    print("Would open a draft version-bump PR only if every enabled patch applies.")
+    print("Would open or update one draft version-bump PR per channel only if every enabled patch applies.")
+    print("Scheduled runs open that PR only when WHISTER_AUTO_UPDATE is true. Manual runs can do it while that variable is off.")
     fake_results = {
         "results": {
             target: {
@@ -1221,6 +1463,100 @@ def cmd_self_test(_: argparse.Namespace) -> int:
     )
     assert parsed_ok["ok"] is True
     assert parsed_ok["failed"] == []
+
+    assert bump_permitted("schedule", "") is False
+    assert bump_permitted("schedule", "false") is False
+    assert bump_permitted("schedule", "true") is True
+    assert bump_permitted("workflow_dispatch", "") is True
+    assert bump_permitted("workflow_dispatch", "false") is True
+    assert env_flag("") is False
+    assert env_flag("true") is True
+    assert bump_branch("stable") == "chromium-watcher/version-bump-stable"
+    assert bump_branch("beta") == "chromium-watcher/version-bump-beta"
+
+    filtered = apply_dispatch_request(
+        [
+            {"channel": "stable", "current": "158.0.8127.37", "target": "160.0.8195.45", "newer": True},
+            {"channel": "beta", "current": "160.0.8171.0", "target": "161.0.8219.4", "newer": True},
+        ],
+        [],
+        "stable",
+        "",
+    )
+    assert filtered[0]["newer"] is True
+    assert filtered[1]["newer"] is False
+    forced = apply_dispatch_request(
+        [{"channel": "beta", "current": "160.0.8171.0", "target": "161.0.8219.4", "newer": True}],
+        [],
+        "beta",
+        "160.0.8195.45",
+    )
+    assert forced[0]["target"] == "160.0.8195.45"
+    try:
+        apply_dispatch_request(
+            [{"channel": "beta", "current": "160.0.8171.0", "target": "161.0.8219.4", "newer": True}],
+            [],
+            "beta",
+            "160.0.8100.0",
+        )
+        raise AssertionError("downgrade was accepted")
+    except WatcherError as exc:
+        assert "downgrade" in str(exc)
+    try:
+        apply_dispatch_request(
+            [{"channel": "stable", "current": "158.0.8127.37", "target": "160.0.8195.45", "newer": True}],
+            [],
+            "all",
+            "160.0.8195.45",
+        )
+        raise AssertionError("target_version without a single channel was accepted")
+    except WatcherError:
+        pass
+
+    ready = channels_ready_to_bump(
+        {
+            "channels": [
+                {"channel": "stable", "current": "158.0.8127.37", "target": "160.0.8195.45", "newer": True},
+                {"channel": "beta", "current": "160.0.8171.0", "target": "161.0.8219.4", "newer": True},
+            ]
+        },
+        {
+            "channels": {
+                "stable": {"ok": False, "failed": ["degoogle_missing_api_keys_infobar.patch"], "patches": []},
+                "beta": {"ok": True, "failed": [], "patches": []},
+            }
+        },
+    )
+    assert ready == {"beta": "161.0.8219.4"}
+
+    with tempfile.TemporaryDirectory() as tmp:
+        temp_root = Path(tmp)
+        for relative in BUMP_PATHS:
+            destination = temp_root / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(root / relative, destination)
+        before_validate = (temp_root / ".github/workflows/validate.yml").read_text(encoding="utf-8")
+        changed_paths = bump_version_pins(temp_root, {"stable": "160.0.8195.45"})
+        assert "update_and_build.ps1" in changed_paths
+        assert "tests/UpdateAndBuild.Tests.ps1" in changed_paths
+        assert ".github/workflows/check-patches.yml" in changed_paths
+        bumped = read_current_versions(temp_root)
+        assert bumped["stable"] == "160.0.8195.45"
+        assert bumped["beta"] == current["beta"]
+        build_text = (temp_root / "update_and_build.ps1").read_text(encoding="utf-8")
+        assert current["stable"] not in build_text
+        assert "160.0.8195.45" in build_text
+        checks_text = (temp_root / ".github/workflows/check-patches.yml").read_text(encoding="utf-8")
+        assert f"patches/{current['stable']}/**" in checks_text
+        assert "patches/160.0.8195.45/**" in checks_text
+        assert "- '160.0.8195.45'" in checks_text
+        assert (temp_root / ".github/workflows/validate.yml").read_text(encoding="utf-8") == before_validate
+        try:
+            bump_version_pins(temp_root, {"stable": current["stable"]})
+            raise AssertionError("pin downgrade was accepted")
+        except WatcherError as exc:
+            assert "downgrade" in str(exc)
+
     print("self-test passed")
     print(json.dumps(current, indent=2))
     return 0
@@ -1232,11 +1568,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     detect_parser = sub.add_parser("detect")
     detect_parser.add_argument("--output", default="chromium-watcher-detect.json")
+    detect_parser.add_argument("--channel", default="")
+    detect_parser.add_argument("--target-version", default="")
     detect_parser.set_defaults(func=cmd_detect)
 
     dry_parser = sub.add_parser("dry-run")
     dry_parser.add_argument("--output", default="")
     dry_parser.add_argument("--log-url", default="")
+    dry_parser.add_argument("--channel", default="")
+    dry_parser.add_argument("--target-version", default="")
     dry_parser.set_defaults(func=cmd_dry_run)
 
     report_parser = sub.add_parser("report")
@@ -1246,8 +1586,16 @@ def build_parser() -> argparse.ArgumentParser:
     report_parser.add_argument("--repo", default="")
     report_parser.add_argument("--output", default="watcher-report.json")
     report_parser.add_argument("--dry-run", action="store_true")
-    report_parser.add_argument("--prepare-branch", action="store_true")
     report_parser.set_defaults(func=report)
+
+    decide_parser = sub.add_parser("decide-bump")
+    decide_parser.add_argument("--detection", required=True)
+    decide_parser.add_argument("--patch-results", default="")
+    decide_parser.add_argument("--event", default="")
+    decide_parser.add_argument("--auto-update", default="")
+    decide_parser.add_argument("--dry-run", action="store_true")
+    decide_parser.add_argument("--output", default="bump-channels.json")
+    decide_parser.set_defaults(func=cmd_decide_bump)
 
     test_parser = sub.add_parser("self-test")
     test_parser.set_defaults(func=cmd_self_test)
@@ -1282,6 +1630,31 @@ def cmd_bump(args: argparse.Namespace) -> int:
         parse_version(str(version))
     changed = bump_version_pins(repo_root(), {str(k): str(v) for k, v in mapping.items()})
     print("updated" if changed else "unchanged")
+    for path in changed:
+        print(path)
+    return 0
+
+
+def cmd_decide_bump(args: argparse.Namespace) -> int:
+    detection = json.loads(Path(args.detection).read_text(encoding="utf-8-sig"))
+    patch_results = {}
+    if args.patch_results and Path(args.patch_results).exists():
+        patch_results = json.loads(Path(args.patch_results).read_text(encoding="utf-8-sig"))
+    event_name = args.event or os.environ.get("WHISTER_WATCHER_EVENT") or ""
+    auto_update = args.auto_update if args.auto_update != "" else os.environ.get("WHISTER_AUTO_UPDATE")
+    allowed = (not args.dry_run) and bump_permitted(event_name, auto_update)
+    ready = channels_ready_to_bump(detection, patch_results) if allowed else {}
+    Path(args.output).write_text(json.dumps(ready) + "\n", encoding="utf-8")
+    write_github_output(
+        {
+            "needed": "true" if ready else "false",
+            "channels": ",".join(f"{channel}={version}" for channel, version in ready.items()),
+        }
+    )
+    if not allowed:
+        print("Version bump skipped: dry run, or scheduled automatic bumping is off.")
+    else:
+        print("bump channels:", ready or "none")
     return 0
 
 
