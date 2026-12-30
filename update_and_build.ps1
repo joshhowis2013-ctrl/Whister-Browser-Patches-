@@ -70,7 +70,8 @@ param (
     [ValidateSet("Preflight", "Sync", "Patches", "Overlay", "Configure", "Build", "Release")]
     [string]$FromStage = "Preflight",
     [switch]$NoCleanup,
-    [switch]$DeepClean
+    [switch]$DeepClean,
+    [switch]$ForceReset
 )
 
 $ChromiumSrcDir = "C:\chromium\src"
@@ -436,7 +437,118 @@ function Get-WhisterNewerChromiumWarning {
 
 function Test-WhisterCommand {
     param([string]$Name)
-    return [bool](Get-Command $Name -ErrorAction SilentlyContinue)
+    foreach ($candidate in @($Name, "$Name.bat", "$Name.cmd", "$Name.exe")) {
+        if (Get-Command $candidate -ErrorAction SilentlyContinue) {
+            return $true
+        }
+    }
+    return $false
+}
+
+function Get-WhisterPatchTargetPaths {
+    param([string]$PatchPath)
+
+    $paths = New-Object System.Collections.Generic.List[string]
+    foreach ($line in [System.IO.File]::ReadAllLines($PatchPath)) {
+        if ($line -match '^\+\+\+ b/(.+)$') {
+            $paths.Add(($Matches[1] -replace '\\', '/'))
+        } elseif ($line -match '^diff --git a/.+ b/(.+)$') {
+            $paths.Add(($Matches[1] -replace '\\', '/'))
+        }
+    }
+    return @($paths | Select-Object -Unique)
+}
+
+function Get-WhisterManagedRelativePaths {
+    param(
+        [string]$RepoRoot,
+        [string[]]$PatchPaths
+    )
+
+    $paths = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    foreach ($patchPath in $PatchPaths) {
+        foreach ($relative in (Get-WhisterPatchTargetPaths -PatchPath $patchPath)) {
+            [void]$paths.Add($relative)
+        }
+    }
+    $overlayRoot = Join-Path $RepoRoot "overlay"
+    if (Test-Path -LiteralPath $overlayRoot) {
+        Get-ChildItem -LiteralPath $overlayRoot -Recurse -File -Force | ForEach-Object {
+            $relative = $_.FullName.Substring($overlayRoot.Length).TrimStart('\', '/') -replace '\\', '/'
+            [void]$paths.Add($relative)
+        }
+    }
+    $assetsRoot = Join-Path $RepoRoot "branding\common\Assets"
+    if (Test-Path -LiteralPath $assetsRoot) {
+        Get-ChildItem -LiteralPath $assetsRoot -File -Force | ForEach-Object {
+            [void]$paths.Add(("chrome/app/theme/chromium/" + $_.Name))
+        }
+    }
+    foreach ($logo in @(
+        "chrome/app/theme/chromium/product_logo_32.png",
+        "chrome/app/theme/chromium/product_logo_32_beta.png",
+        "chrome/app/theme/default_100_percent/chromium/product_logo_32.png",
+        "chrome/app/theme/default_100_percent/chromium/product_logo_32_beta.png"
+    )) {
+        [void]$paths.Add($logo)
+    }
+    foreach ($name in @("settings.html", "settings.css", "settings.js", "setup.html", "index.html", "style.css", "app.js", "whister-logo.png", "blocker.html")) {
+        [void]$paths.Add("chrome/browser/resources/whister_new_tab/$name")
+    }
+    return @($paths)
+}
+
+function Get-WhisterStatusPath {
+    param([string]$StatusLine)
+
+    if ([string]::IsNullOrWhiteSpace($StatusLine) -or $StatusLine.Length -lt 4) {
+        return $null
+    }
+    $path = $StatusLine.Substring(3).Trim()
+    if ($path -match ' -> ') {
+        $path = ($path -split ' -> ', 2)[1]
+    }
+    if ($path.StartsWith('"') -and $path.EndsWith('"')) {
+        $path = $path.Substring(1, $path.Length - 2)
+    }
+    return ($path -replace '\\', '/')
+}
+
+function Get-WhisterUnexpectedChanges {
+    param(
+        [string[]]$StatusLines,
+        [string[]]$ManagedPaths
+    )
+
+    $unexpected = New-Object System.Collections.Generic.List[string]
+    foreach ($line in $StatusLines) {
+        $path = Get-WhisterStatusPath -StatusLine $line
+        if (-not $path) { continue }
+        $managed = $false
+        foreach ($managedPath in $ManagedPaths) {
+            $pathPrefix = $path.TrimEnd('/') + '/'
+            $managedPrefix = $managedPath.TrimEnd('/') + '/'
+            if ($path.Equals($managedPath, [System.StringComparison]::OrdinalIgnoreCase) -or
+                $path.StartsWith($managedPrefix, [System.StringComparison]::OrdinalIgnoreCase) -or
+                $managedPath.StartsWith($pathPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+                $managed = $true
+                break
+            }
+        }
+        if (-not $managed) {
+            $unexpected.Add($path)
+        }
+    }
+    return @($unexpected)
+}
+
+function Get-WhisterMinimumFreeBytes {
+    param([switch]$Incremental)
+
+    if ($Incremental) {
+        return [int64]2GB
+    }
+    return [int64]10GB
 }
 
 function Test-WhisterPath {
@@ -594,9 +706,11 @@ try {
             if (-not (Test-Path -LiteralPath $ConfigFile)) {
                 $problems.Add("Build configuration is missing: $ConfigFile")
             }
+            $incremental = (Test-WhisterPath -Path (Join-Path $FullOutDirectory "chrome.exe")) -or (Test-WhisterPath -Path $OutputInstaller)
+            $minimumFree = Get-WhisterMinimumFreeBytes -Incremental:$incremental
             $drive = Get-PSDrive -Name C -ErrorAction SilentlyContinue
-            if ($drive -and $drive.Free -lt 10GB) {
-                $problems.Add(("Not enough free disk space on C:. {0:N1} GB is free; at least 10 GB is required." -f ($drive.Free / 1GB)))
+            if ($drive -and $drive.Free -lt $minimumFree) {
+                $problems.Add(("Not enough free disk space on C:. {0:N1} GB is free; at least {1:N1} GB is required for this build." -f ($drive.Free / 1GB), ($minimumFree / 1GB)))
             } elseif ($drive -and $drive.Free -lt 30GB) {
                 Write-Host ("Only {0:N1} GB is free on C:. A Chromium build may run out of space." -f ($drive.Free / 1GB)) -ForegroundColor Yellow
             }
@@ -608,12 +722,47 @@ try {
 
     if ((Test-WhisterStageEnabled -Stage "Sync" -FromStage $startStage) -and -not $skipSync) {
         Write-WhisterStage -Name "Sync" -Action {
-            $dirty = git -C $ChromiumSrcDir status --porcelain
+            $dirty = @(git -C $ChromiumSrcDir status --porcelain)
             Assert-LastExitCode "git status"
-            if ($dirty -and -not ($state -and $state.patchesApplied -and $state.commit -eq (git -C $ChromiumSrcDir rev-parse HEAD).Trim())) {
-                throw "Chromium checkout has local changes that this script did not record. Refusing to reset them:`n$dirty"
-            }
-            if ($dirty) {
+            $recorded = $state -and $state.patchesApplied -and $state.commit -eq (git -C $ChromiumSrcDir rev-parse HEAD).Trim()
+            if ($dirty -and -not $recorded) {
+                $migrationPatchPaths = @($patchPaths)
+                foreach ($otherRef in @("refs/tags/158.0.8127.37", "refs/tags/160.0.8171.0")) {
+                    foreach ($PatchName in $EnabledCommonPatchNames) {
+                        $otherPath = Get-WhisterPatchPath -RepoRoot $MyRepoDir -PatchName $PatchName -ChromiumRef $otherRef
+                        if (Test-Path -LiteralPath $otherPath) {
+                            $migrationPatchPaths += $otherPath
+                        }
+                    }
+                }
+                $managedPaths = Get-WhisterManagedRelativePaths -RepoRoot $MyRepoDir -PatchPaths $migrationPatchPaths
+                $unexpected = Get-WhisterUnexpectedChanges -StatusLines $dirty -ManagedPaths $managedPaths
+                if ($unexpected.Count -gt 0 -and -not $ForceReset) {
+                    throw "Chromium checkout has local changes that are not from a previous Whister build:`n$($unexpected -join [Environment]::NewLine)`nRe-run with -ForceReset to discard them."
+                }
+                if ($ForceReset) {
+                    Write-Host "ForceReset: discarding local Chromium changes." -ForegroundColor Yellow
+                    git -C $ChromiumSrcDir reset --hard HEAD
+                    Assert-LastExitCode "git reset"
+                    git -C $ChromiumSrcDir clean -fd
+                    Assert-LastExitCode "git clean"
+                } else {
+                    Write-Host "Recognized Chromium changes from a previous Whister build with no state file. Resetting only those Whister files." -ForegroundColor Yellow
+                    foreach ($line in $dirty) {
+                        $relative = Get-WhisterStatusPath -StatusLine $line
+                        if (-not $relative) { continue }
+                        $full = Join-Path $ChromiumSrcDir ($relative -replace '/', '\')
+                        if ($line.StartsWith('??')) {
+                            if (Test-WhisterSafeDeletePath -Path $full -AllowedRoots @($ChromiumSrcDir)) {
+                                Remove-Item -LiteralPath $full -Force -Recurse
+                            }
+                        } else {
+                            git -C $ChromiumSrcDir checkout -- $relative
+                            Assert-LastExitCode "git checkout of $relative"
+                        }
+                    }
+                }
+            } elseif ($dirty) {
                 git -C $ChromiumSrcDir reset --hard HEAD
                 Assert-LastExitCode "git reset of the recorded Whister patch state"
             }

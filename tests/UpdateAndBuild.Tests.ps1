@@ -57,6 +57,25 @@ error: chrome/browser/ui/startup/infobar_utils.cc: patch does not apply
         Test-WhisterSafeDeletePath -Path $inside -AllowedRoots @($root) | Should -Be $true
     }
 
+    It "treats previous Whister patch and overlay files as managed" {
+        $status = @(
+            " M chrome/browser/ui/startup/infobar_utils.cc",
+            "?? chrome/browser/ui/webui/whister/BUILD.gn",
+            "?? notes.txt"
+        )
+        $managed = @(
+            "chrome/browser/ui/startup/infobar_utils.cc",
+            "chrome/browser/ui/webui/whister/BUILD.gn"
+        )
+        $unexpected = Get-WhisterUnexpectedChanges -StatusLines $status -ManagedPaths $managed
+        $unexpected | Should -Be @("notes.txt")
+    }
+
+    It "requires less free space for an incremental build" {
+        (Get-WhisterMinimumFreeBytes -Incremental) | Should -BeLessThan (Get-WhisterMinimumFreeBytes)
+        (Get-WhisterMinimumFreeBytes -Incremental) | Should -Be 2GB
+    }
+
     It "selects only logs beyond the retention count" {
         $logDir = Join-Path $TestDrive "logs"
         New-Item -ItemType Directory -Path $logDir | Out-Null

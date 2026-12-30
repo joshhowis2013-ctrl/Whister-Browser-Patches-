@@ -35,6 +35,10 @@ keeps `out\StableRelease` or `out\BetaRelease` so packaging and the next
 incremental build still work. Use `-NoCleanup` to leave a failed patch in place,
 and `-DeepClean` to remove `obj` and `gen` after a successful build.
 
+If the Chromium checkout still has changes from an older Whister build and no
+state file, the script recognizes those patch and overlay files and resets only
+them. Any other local change stops the build unless `-ForceReset` is passed.
+
 ## Experimental animated installer
 
 The animated setup is a separate, experimental installer; it does not replace
