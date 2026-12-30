@@ -65,6 +65,16 @@ upstream secrets or hosted services. Leave Chromium pins unchanged unless I
 ask to bump them. List every remaining Whister hostname or release default.
 ```
 
+## Re-vendor uBlock Origin
+
+```text
+Re-vendor third_party/uBlockOrigin from upstream. Preserve the Whister
+customizations in storage.js, assets.js, assets.json, and assets/whister/.
+Keep the bundled lists identical to ublock-filters/public/. Run
+python3 scripts/validate_whister_filters.py. Do not enable the high-breakage
+lists named in that validator.
+```
+
 ## Review a docs-only change
 
 ```text

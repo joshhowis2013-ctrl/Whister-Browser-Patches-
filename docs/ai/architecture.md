@@ -23,6 +23,10 @@ It does not contain Chromium itself.
 6. **Updater and feed** ship a per-user Windows updater that reads a signed
    manifest. The Worker in `cloudflare-updates/` serves that manifest and the
    versioned installers from an R2 bucket.
+7. **Filter lists** live in `ublock-filters/`. That Worker serves Whister's
+   static lists and mirrors allowlisted upstream lists on
+   `ublock-filters.whisterbrowser.com`. Bundled copies sit in
+   `third_party/uBlockOrigin/assets/whister/`.
 
 ## Build flow
 
@@ -51,9 +55,10 @@ Enabled patches and overlay code currently provide:
 - `chrome://whister-newtab`, `chrome://whister-settings`, and
   `chrome://whister-setup` (`whister_settings_page.patch` plus overlay WebUI)
 - first-run `whister://setup` (`whister_settings_page.patch` and
-  `whister_url_scheme.patch`)
+  `whister_url_scheme.patch`), currently eight steps: welcome, default
+  browser, search engine, import, filter lists, bangs, features, and finish
 - bundled uBlock Origin as a component extension (`whister_ubo.patch` and
-  `prepare_ublock.ps1`)
+  `prepare_ublock.ps1`), with Whister list defaults in the vendored tree
 
 Deferred patches in `patches/common/` are present in the tree and are not
 applied. Do not assume a deferred patch is active in the built browser.
@@ -76,7 +81,10 @@ config. Public updates stay disabled while the key or thumbprint is empty.
 ## CI
 
 - `validate.yml` is the fast required check for repository shape, patch
-  headers, JSON, PowerShell parse, Pester, and PSScriptAnalyzer.
+  headers, JSON, the Whister filter validator, PowerShell parse, watcher
+  self-test, Pester, and PSScriptAnalyzer.
+- Workers Builds auto-deploys `ublock-filters` from `master` when that folder
+  changes. There is no GitHub Actions deploy workflow for that Worker.
 - `check-patches.yml` sparse-clones Chromium and applies the enabled series to
   `main` and the two pinned tags.
 - `build.yml` is a manual Windows build.

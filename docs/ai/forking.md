@@ -13,7 +13,8 @@ additional license files for libraries inside that tree. Keep
 guide as a license grant for the rest of the repository.
 
 Do not copy upstream secrets, certificates, or private keys. Create new ones
-for the fork. Do not reuse Whister-hosted services.
+for the fork. Do not reuse Whister-hosted services, including the filter-list
+host.
 
 ## Names and install identity
 
@@ -24,7 +25,8 @@ identity in at least:
   copies, which set `IDS_PRODUCT_NAME` and related strings
 - other enabled patches that mention Whister in Chromium sources
 - `overlay/chrome/browser/ui/webui/whister/`
-- `branding/common/` images, new-tab pages, and `whister-logo.png`
+- `branding/common/` images, new-tab and setup pages, `whister-logo.png`,
+  `whister-setup-logo.png`, setup fonts, and browser logos
 - `installer/whister.nsi`, `installer/whister.ico`, and
   `installer/animated/`
 - `updater/WhisterUpdater/`
@@ -53,6 +55,34 @@ Enabled patches and overlay code use:
 
 A rebrand must keep the scheme, WebUI hosts, GRD entries, overlay configs, and
 staged paths consistent.
+
+## Filter lists and the hosted Worker
+
+These checked-in values point at Whister filter hosting:
+
+- `ublock-filters/wrangler.jsonc` Worker name and custom domain
+- `ublock-filters/index.js` and `ublock-filters/README.md` published URLs
+- `ublock-filters/public/cookie-notices.txt` and `browser-nags.txt` Homepage
+  headers
+- `third_party/uBlockOrigin/src/js/assets.js` `WHISTER_ASSET_SOURCES`
+- `third_party/uBlockOrigin/assets/assets.json` Whister list `contentURL`
+  entries, including the GitHub `master` fallback
+- `scripts/validate_whister_filters.py` expected host, Worker name, and
+  fallback URL
+
+A fork must publish its own lists, or keep serving the bundled copies only.
+Leaving the Whister host in place would make the fork download lists from
+Whister. After changing those URLs, update the validator expectations and run
+`python3 scripts/validate_whister_filters.py`.
+
+Workers Builds currently auto-deploys the upstream `ublock-filters` Worker
+from this repository's `master` branch. A fork needs its own Worker, domain,
+and deploy trigger. Do not reuse the upstream custom domain.
+
+Keep the Whister uBlock customizations listed in `AGENTS.md` if the fork still
+ships those lists. Re-vendoring upstream uBlock Origin without restoring
+`storage.js`, `assets.js`, `assets.json`, and `assets/whister/` drops the
+defaults and bundled copies.
 
 ## Update feed and hosted pages
 
@@ -134,7 +164,9 @@ keep the extension ID check in `prepare_ublock.ps1` aligned with
 1. Fork the repository and disable or retarget workflows that publish or
    notify upstream services.
 2. Replace product names, install paths, icons, and new-tab branding.
-3. Replace update hosts, Worker/R2 names, and installer filename patterns.
+3. Replace update hosts, filter-list hosts, Worker names, and installer
+   filename patterns.
 4. Create new signing keys and GitHub App secrets.
-5. Run validate checks, then a local or manual Actions build.
+5. Run validate checks, including `scripts/validate_whister_filters.py`, then
+   a local or manual Actions build.
 6. Point any public download page at the fork's own release artifacts.

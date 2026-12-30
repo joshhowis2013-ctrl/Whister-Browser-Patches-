@@ -71,9 +71,12 @@ if an earlier enabled patch edits the same file. Use the series check.
 
 If the patch registers new-tab or settings files:
 
-- stage the same filenames in the Overlay step of `update_and_build.ps1`
+- stage the same filenames in the Overlay step of `update_and_build.ps1`,
+  including setup logos, browser logos, and fonts
 - keep the files in `branding/common/new_tab_page/`
 - keep GRD `IDR_WHISTER_*` names aligned with the overlay WebUI code
+- keep the bangs update user-initiated: `setup.html` fetches the directory
+  only after **Update bangs**
 
 If the patch bundles uBlock Origin, keep the extension ID
 `hoganoibjngfmjnnniladdmgmkkigmaj` aligned with `prepare_ublock.ps1`.
