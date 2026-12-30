@@ -92,6 +92,9 @@ config. Public updates stay disabled while the key or thumbprint is empty.
 - `build-release.yml` signs and publishes when configured.
 - `chromium-watcher.yml` compares the pins with Chromium Dash and can open a
   tracking issue or a draft pin-bump pull request.
+- `ublock-watcher.yml` checks hourly for a newer stable uBlock Origin
+  release, stale bundled Whister lists, and new uAssets `!#include` files.
+  It opens or updates one draft pull request and does not publish a release.
 
 See `AGENTS.md` for the enabled patch list and the files that must stay in
 sync.

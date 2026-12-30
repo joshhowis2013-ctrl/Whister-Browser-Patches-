@@ -13,5 +13,6 @@ and then use an assistant. Start with [`AGENTS.md`](../../AGENTS.md).
 
 Human release, watcher, and filter-host docs remain in
 [`docs/RELEASING.md`](../RELEASING.md),
-[`docs/CHROMIUM-WATCHER.md`](../CHROMIUM-WATCHER.md), and
+[`docs/CHROMIUM-WATCHER.md`](../CHROMIUM-WATCHER.md),
+[`docs/UBLOCK-WATCHER.md`](../UBLOCK-WATCHER.md), and
 [`ublock-filters/README.md`](../../ublock-filters/README.md).

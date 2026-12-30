@@ -68,11 +68,13 @@ ask to bump them. List every remaining Whister hostname or release default.
 ## Re-vendor uBlock Origin
 
 ```text
-Re-vendor third_party/uBlockOrigin from upstream. Preserve the Whister
-customizations in storage.js, assets.js, assets.json, and assets/whister/.
-Keep the bundled lists identical to ublock-filters/public/. Run
+Re-vendor third_party/uBlockOrigin from the latest stable upstream tag with
+python3 scripts/sync_whister_ublock.py sync. Preserve every Whister
+customization listed in AGENTS.md, including the manifest key, storage.js,
+assets.js, assets.json, assets.dev.json, and assets/whister/. Keep the
+bundled lists identical to ublock-filters/public/. Run
 python3 scripts/validate_whister_filters.py. Do not enable the high-breakage
-lists named in that validator.
+lists named in that validator. Do not vendor a pre-release or master.
 ```
 
 ## Review a docs-only change
