@@ -78,10 +78,13 @@ The same host also mirrors uBlock Origin's own lists and the main third-party
 defaults, such as EasyList and EasyPrivacy, from their upstream sources.
 Those copies stay fresh through a one-hour cache and keep the original
 license headers. `!#include` files are served from the same `/filters/`
-directory so uBlock Origin can load them. Bundled uBlock Origin still
-downloads stock lists from the official upstream URLs. Validate the Worker
-folder with `python scripts/validate_whister_filters.py`. CI does not contact
-the live host.
+directory so uBlock Origin can load them. The host root and the `/filters/`
+and `/thirdparties/` folders show an HTML file tree generated from
+`ublock-filters/lists.json`. Those pages revalidate on each visit, and
+error responses are not cached. Bundled uBlock Origin still downloads stock
+lists from the official upstream URLs. Validate the Worker folder with
+`python scripts/validate_whister_filters.py`. CI does not contact the live
+host.
 
 ## Releases
 

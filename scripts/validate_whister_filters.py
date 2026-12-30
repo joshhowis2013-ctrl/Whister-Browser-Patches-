@@ -231,6 +231,16 @@ def validate_mirror_catalog() -> None:
         if not any(str(upstream).startswith(prefix) for prefix in ALLOWED_UPSTREAM_PREFIXES):
             fail(f"{path}: upstream is not on the allowlist")
 
+    whister_lists = catalog.get("whisterLists") or []
+    whister_paths = [entry.get("path") for entry in whister_lists]
+    if whister_paths != ["/cookie-notices.txt", "/browser-nags.txt"]:
+        fail("lists.json must publish the two Whister lists as clickable root files")
+    for entry in whister_lists:
+        if not entry.get("title") or not entry.get("source") or not entry.get("license"):
+            fail("each Whister list needs path, title, source, and license")
+        if entry["source"] != f"https://ublock-filters.whisterbrowser.com{entry['path']}":
+            fail(f"{entry['path']}: Whister list URL must stay unchanged")
+
     published = catalog.get("published") or []
     if len(published) < 20:
         fail("lists.json must publish the uAssets and default third-party lists")
@@ -248,9 +258,22 @@ def validate_mirror_catalog() -> None:
         if "ublock-filters.whisterbrowser.com" in source:
             fail(f"{path}: source must stay on the official upstream")
 
-    for path in catalog.get("includeFiles") or []:
+    include_files = catalog.get("includeFiles") or []
+    if len(include_files) < 13:
+        fail("lists.json must list the uAssets include files")
+    published_paths = {entry.get("path") for entry in published}
+    for entry in include_files:
+        if not isinstance(entry, dict):
+            fail("each include file must be an object generated from lists.json")
+        path = entry.get("path")
         if resolve_upstream(path, catalog) is None:
             fail(f"include file is not served by the mirror: {path}")
+        if entry.get("source") != resolve_upstream(path, catalog):
+            fail(f"{path}: include source must match the Worker upstream")
+        if entry.get("includedBy") not in published_paths:
+            fail(f"{path}: includedBy must name a published parent list")
+        if not entry.get("title") or not entry.get("license"):
+            fail(f"{path}: include file needs title and license")
 
     for blocked in (
         "/filters/../cookie-notices.txt",
@@ -267,8 +290,20 @@ def validate_mirror_catalog() -> None:
         fail("index.js must not fetch the incoming request URL")
     if "resolveUpstream" not in worker or "lists.json" not in worker:
         fail("index.js must resolve upstreams from lists.json")
-    if "cookie-notices.txt" not in worker or "browser-nags.txt" not in worker:
-        fail("index.js must keep the original Whister list URLs")
+    if "whisterLists" not in worker or "Whister lists" not in worker:
+        fail("index.js must show the Whister lists as clickable files from lists.json")
+    if "text/html" not in worker or "folderName" not in worker:
+        fail("index.js must serve HTML index pages for the root and list folders")
+    if '"/filters"' not in worker or '"/thirdparties"' not in worker:
+        fail("index.js must serve /filters and /thirdparties folder pages")
+    if "Loaded automatically" not in worker:
+        fail("index.js must mark include files as loaded automatically")
+    if '"Cache-Control": "no-store"' not in worker:
+        fail("index.js must keep 404, 405, and 502 responses uncached")
+    if '"Cache-Control": "no-cache"' not in worker:
+        fail("index.js must revalidate HTML index pages")
+    if "max-age=${catalog.cacheTtlSeconds}" not in worker:
+        fail("index.js must keep the current one-hour cache on successful list responses")
 
 
 def validate_default_lists() -> None:
