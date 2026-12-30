@@ -3,6 +3,11 @@
 This repository contains the patches, branding assets, build configuration, and
 PowerShell automation for the Whister Browser stable and beta channels.
 
+## AI coding assistants
+
+See [`AGENTS.md`](AGENTS.md) and [`docs/ai/`](docs/ai/README.md) for repository
+layout, patch and Chromium-bump steps, validation, and fork/rebrand notes.
+
 ## Workflows
 
 - **Validate repository** runs on pushes and pull requests. It checks required
