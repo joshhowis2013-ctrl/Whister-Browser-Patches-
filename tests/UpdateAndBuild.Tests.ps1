@@ -4,6 +4,11 @@ BeforeAll {
 }
 
 Describe "Whister build helpers" {
+    It "uses the installed Windows toolchain throughout the Actions build job" {
+        $workflow = Get-Content -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) ".github/workflows/build.yml") -Raw
+        $workflow | Should -Match '(?m)^    env:\r?\n      DEPOT_TOOLS_WIN_TOOLCHAIN: [''"]0[''"]\r?\n'
+    }
+
     It "keeps the stable pin ahead of the beta pin" {
         $text = Get-Content -LiteralPath $script:BuildScript -Raw
         $pins = [regex]::Matches($text, '\$TargetChromiumVersion = "refs/tags/(?<version>\d+\.\d+\.\d+\.\d+)"')

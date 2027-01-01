@@ -21,6 +21,8 @@ jobs:
     name: Build ${{ inputs.channel }}
     runs-on: windows-2022
     timeout-minutes: 360
+    env:
+      DEPOT_TOOLS_WIN_TOOLCHAIN: '0'
 
     steps:
       - name: Check out patch repository
