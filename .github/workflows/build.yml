@@ -99,6 +99,23 @@ jobs:
           git --git-dir $env:WHISTER_CHROMIUM_TAG_CACHE fetch --depth=1 --no-tags --progress https://chromium.googlesource.com/chromium/src.git "${ref}:${ref}"
           if ($LASTEXITCODE -ne 0) { throw "Failed to fetch Chromium tag $ref." }
 
+      - name: Seed pinned Chromium tag into checkout
+        shell: pwsh
+        env:
+          CHROMIUM_VERSION: ${{ steps.chromium-pin.outputs.version }}
+        run: |
+          $ref = "refs/tags/$env:CHROMIUM_VERSION"
+          git -C C:\chromium\src cat-file -e "${ref}^{commit}" 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Pinned Chromium tag $ref is already present in the checkout."
+            exit 0
+          }
+          Write-Host "Fetching pinned Chromium tag $ref from the local tag cache into the checkout."
+          git -C C:\chromium\src fetch --no-tags --depth=1 --progress $env:WHISTER_CHROMIUM_TAG_CACHE "${ref}:${ref}"
+          if ($LASTEXITCODE -ne 0) { throw "Failed to seed Chromium tag $ref from the local cache." }
+          git -C C:\chromium\src cat-file -e "${ref}^{commit}"
+          if ($LASTEXITCODE -ne 0) { throw "Chromium tag $ref is still unavailable after cache seeding." }
+
       - name: Save Chromium tag cache
         if: steps.chromium-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4.2.4

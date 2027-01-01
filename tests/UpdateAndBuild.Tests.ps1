@@ -14,6 +14,12 @@ Describe "Whister build helpers" {
         $workflow | Should -Match '(?m)^    env:\r?\n      DEPOT_TOOLS_WIN_TOOLCHAIN: [''"]0[''"]\r?\n'
     }
 
+    It "seeds the pinned tag into the Chromium checkout from the local cache" {
+        $workflow = Get-Content -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) ".github/workflows/build.yml") -Raw
+        $workflow | Should -Match '(?s)name: Prepare Chromium tag cache.*?name: Seed pinned Chromium tag into checkout.*?git -C C:\\chromium\\src fetch.*?\$env:WHISTER_CHROMIUM_TAG_CACHE'
+        $workflow | Should -Match '(?s)name: Seed pinned Chromium tag into checkout.*?name: Run Whister build'
+    }
+
     It "keeps the stable pin ahead of the beta pin" {
         $text = Get-Content -LiteralPath $script:BuildScript -Raw
         $pins = [regex]::Matches($text, '\$TargetChromiumVersion = "refs/tags/(?<version>\d+\.\d+\.\d+\.\d+)"')
