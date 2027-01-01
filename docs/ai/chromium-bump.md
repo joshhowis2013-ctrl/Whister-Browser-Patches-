@@ -3,7 +3,7 @@
 Whister pins Chromium in `update_and_build.ps1`:
 
 - stable: `$TargetChromiumVersion = "refs/tags/160.0.8195.45"`
-- beta: `$TargetChromiumVersion = "refs/tags/160.0.8171.0"`
+- beta: `$TargetChromiumVersion = "refs/tags/161.0.8219.4"`
 
 The Chromium version watcher reads those two strings. See
 `docs/CHROMIUM-WATCHER.md`.

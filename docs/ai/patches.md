@@ -15,8 +15,9 @@ repository. Overlay C++ that the build copies into Chromium belongs in
    exist without being applied.
 
 Current override directories are `patches/158.0.8127.37/`,
-`patches/160.0.8171.0/`, and `patches/160.0.8195.45/`. `validate.yml` currently
-requires `degoogle_stock_settings.patch` in each of those directories.
+`patches/160.0.8171.0/`, `patches/160.0.8195.45/`, and
+`patches/161.0.8219.4/`. `validate.yml` currently requires
+`degoogle_stock_settings.patch` in each of those directories.
 
 ## Write the patch
 
@@ -54,7 +55,7 @@ If you enable a deferred patch, or add a new enabled patch:
 On a Windows machine with the repository checked out:
 
 ```powershell
-$env:CHROMIUM_REF = '160.0.8171.0'
+$env:CHROMIUM_REF = '161.0.8219.4'
 .\.github\scripts\check-chromium-patches.ps1
 ```
 

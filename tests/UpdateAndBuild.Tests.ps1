@@ -19,7 +19,13 @@ Describe "Whister build helpers" {
         $pins = [regex]::Matches($text, '\$TargetChromiumVersion = "refs/tags/(?<version>\d+\.\d+\.\d+\.\d+)"')
         $pins.Count | Should -Be 2
         $pins[0].Groups["version"].Value | Should -Be "160.0.8195.45"
-        $pins[1].Groups["version"].Value | Should -Be "160.0.8171.0"
+        $pins[1].Groups["version"].Value | Should -Be "161.0.8219.4"
+    }
+
+    It "retains the previous beta ref for migrating patched Chromium checkouts" {
+        $text = Get-Content -LiteralPath $script:BuildScript -Raw
+        $text | Should -Match 'refs/tags/160\.0\.8171\.0'
+        $text | Should -Match 'refs/tags/161\.0\.8219\.4'
     }
 
     It "keeps the build patch order" {
@@ -147,9 +153,18 @@ Describe "Chromium tag fetch" {
         }
     }
 
-    It "does not make a full checkout shallow when fetching a missing tag" {
+    It "ignores the shallow cache for a full checkout" {
+        $cache = Join-Path $testRoot "cache"
+        git clone -q --bare --no-local --depth=1 --branch 1.0.0.0 $source $cache
         git clone -q --no-local --no-tags $source $checkout
-        Invoke-WhisterEnsureChromiumTag -ChromiumDir $checkout -ChromiumRef "refs/tags/1.0.0.0"
+        $previousCache = $env:WHISTER_CHROMIUM_TAG_CACHE
+        try {
+            $env:WHISTER_CHROMIUM_TAG_CACHE = $cache
+            $output = Invoke-WhisterEnsureChromiumTag -ChromiumDir $checkout -ChromiumRef "refs/tags/1.0.0.0" 6>&1 | Out-String
+            $output | Should -Match "Ignoring the shallow tag cache for this full checkout"
+        } finally {
+            $env:WHISTER_CHROMIUM_TAG_CACHE = $previousCache
+        }
         git -C $checkout cat-file -e "refs/tags/1.0.0.0^{commit}"
         $LASTEXITCODE | Should -Be 0
         git -C $checkout rev-parse --is-shallow-repository | Should -Be "false"

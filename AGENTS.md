@@ -23,7 +23,7 @@ workflows.
 Channels are exactly `stable` and `beta`. On current `master`:
 
 - stable pins Chromium `160.0.8195.45` and builds `out\StableRelease`
-- beta pins Chromium `160.0.8171.0` and builds `out\BetaRelease`
+- beta pins Chromium `161.0.8219.4` and builds `out\BetaRelease`
 
 Those pins live in `update_and_build.ps1` as `$TargetChromiumVersion`. The
 Chromium version watcher reads those two pins. It does not use patch override
@@ -70,6 +70,8 @@ error.
 
 On current `master`, version overrides exist for:
 
+- `patches/161.0.8219.4/`: `degoogle_missing_api_keys_infobar.patch`,
+  `degoogle_stock_settings.patch`
 - `patches/160.0.8195.45/`: `degoogle_missing_api_keys_infobar.patch`,
   `degoogle_stock_settings.patch`
 - `patches/158.0.8127.37/`: `degoogle_missing_api_keys_infobar.patch`,

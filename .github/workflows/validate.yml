@@ -31,6 +31,8 @@ jobs:
           test -f prepare_ublock.ps1
           test -f patches/common/whister_ubo.patch
           test -f patches/common/whister_customize_chrome.patch
+          test -f patches/161.0.8219.4/degoogle_missing_api_keys_infobar.patch
+          test -f patches/161.0.8219.4/degoogle_stock_settings.patch
           test -f patches/160.0.8195.45/degoogle_stock_settings.patch
           test -f patches/158.0.8127.37/degoogle_stock_settings.patch
           test -f patches/160.0.8171.0/degoogle_stock_settings.patch

@@ -10,7 +10,7 @@
 
 .PARAMETER Channel
     stable builds Chromium 160.0.8195.45 into out\StableRelease.
-    beta builds Chromium 160.0.8171.0 into out\BetaRelease.
+    beta builds Chromium 161.0.8219.4 into out\BetaRelease.
 
 .PARAMETER UseStockNewTab
     Leave Chromium's new-tab page in place and skip whister_new_tab.patch.
@@ -434,7 +434,8 @@ function Invoke-WhisterEnsureChromiumTag {
     Assert-LastExitCode "git rev-parse --is-shallow-repository"
     $fetchArgs = @("--no-tags", "--progress")
     $fetchSource = "origin"
-    if (-not [string]::IsNullOrWhiteSpace($env:WHISTER_CHROMIUM_TAG_CACHE) -and
+    if ($shallow -eq "true" -and
+        -not [string]::IsNullOrWhiteSpace($env:WHISTER_CHROMIUM_TAG_CACHE) -and
         (Test-Path -LiteralPath $env:WHISTER_CHROMIUM_TAG_CACHE)) {
         git --git-dir $env:WHISTER_CHROMIUM_TAG_CACHE cat-file -e "${ChromiumRef}^{commit}" 2>$null
         if ($LASTEXITCODE -eq 0) {
@@ -448,7 +449,7 @@ function Invoke-WhisterEnsureChromiumTag {
         $fetchArgs += "--depth=1"
         Write-WhisterLog "Fetching the missing tag with depth 1 in the shallow checkout."
     } else {
-        Write-WhisterLog "Fetching the missing tag without changing the full checkout's history."
+        Write-WhisterLog "Ignoring the shallow tag cache for this full checkout; fetching from origin."
     }
     Invoke-WhisterNetworkStep -Name "git fetch of $ChromiumRef" -Action {
         git -C $ChromiumDir fetch @fetchArgs $fetchSource "${ChromiumRef}:${ChromiumRef}"
@@ -648,7 +649,7 @@ try {
         $BuildOutPath = "out\StableRelease"
         $ConfigFile = "$MyRepoDir\config\stable_args.gn"
     } else {
-        $TargetChromiumVersion = "refs/tags/160.0.8171.0"
+        $TargetChromiumVersion = "refs/tags/161.0.8219.4"
         $BuildOutPath = "out\BetaRelease"
         $ConfigFile = "$MyRepoDir\config\beta_args.gn"
     }
@@ -776,7 +777,7 @@ try {
             $recorded = $state -and $state.patchesApplied -and $state.commit -eq (git -C $ChromiumSrcDir rev-parse HEAD).Trim()
             if ($dirty -and -not $recorded) {
                 $migrationPatchPaths = @($patchPaths)
-                foreach ($otherRef in @("refs/tags/158.0.8127.37", "refs/tags/160.0.8195.45", "refs/tags/160.0.8171.0")) {
+                foreach ($otherRef in @("refs/tags/158.0.8127.37", "refs/tags/160.0.8195.45", "refs/tags/160.0.8171.0", "refs/tags/161.0.8219.4")) {
                     foreach ($PatchName in $EnabledCommonPatchNames) {
                         $otherPath = Get-WhisterPatchPath -RepoRoot $MyRepoDir -PatchName $PatchName -ChromiumRef $otherRef
                         if (Test-Path -LiteralPath $otherPath) {
