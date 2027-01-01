@@ -433,6 +433,17 @@ function Invoke-WhisterEnsureChromiumTag {
     $shallow = git -C $ChromiumDir rev-parse --is-shallow-repository
     Assert-LastExitCode "git rev-parse --is-shallow-repository"
     $fetchArgs = @("--no-tags", "--progress")
+    $fetchSource = "origin"
+    if (-not [string]::IsNullOrWhiteSpace($env:WHISTER_CHROMIUM_TAG_CACHE) -and
+        (Test-Path -LiteralPath $env:WHISTER_CHROMIUM_TAG_CACHE)) {
+        git --git-dir $env:WHISTER_CHROMIUM_TAG_CACHE cat-file -e "${ChromiumRef}^{commit}" 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            $fetchSource = $env:WHISTER_CHROMIUM_TAG_CACHE
+            Write-WhisterLog "Using the cached $ChromiumRef."
+        } else {
+            Write-WhisterLog "Cached tag is unavailable; fetching from origin."
+        }
+    }
     if ($shallow -eq "true") {
         $fetchArgs += "--depth=1"
         Write-WhisterLog "Fetching the missing tag with depth 1 in the shallow checkout."
@@ -440,7 +451,7 @@ function Invoke-WhisterEnsureChromiumTag {
         Write-WhisterLog "Fetching the missing tag without changing the full checkout's history."
     }
     Invoke-WhisterNetworkStep -Name "git fetch of $ChromiumRef" -Action {
-        git -C $ChromiumDir fetch @fetchArgs origin "${ChromiumRef}:${ChromiumRef}"
+        git -C $ChromiumDir fetch @fetchArgs $fetchSource "${ChromiumRef}:${ChromiumRef}"
     }
 }
 

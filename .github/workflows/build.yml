@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 360
     env:
       DEPOT_TOOLS_WIN_TOOLCHAIN: '0'
+      WHISTER_CHROMIUM_TAG_CACHE: C:\chromium-tag-cache
 
     steps:
       - name: Check out patch repository
@@ -59,6 +60,51 @@ jobs:
             Set-Location C:\chromium
             fetch --no-history chromium
           }
+
+      - name: Identify Chromium pin
+        id: chromium-pin
+        shell: pwsh
+        run: |
+          $text = Get-Content -LiteralPath update_and_build.ps1 -Raw
+          $pins = [regex]::Matches($text, '\$TargetChromiumVersion = "refs/tags/(?<version>\d+\.\d+\.\d+\.\d+)"')
+          if ($pins.Count -ne 2) { throw "Unable to determine Chromium channel pins." }
+          $index = if ("${{ inputs.channel }}" -eq "stable") { 0 } else { 1 }
+          "version=$($pins[$index].Groups['version'].Value)" >> $env:GITHUB_OUTPUT
+
+      - name: Restore Chromium tag cache
+        id: chromium-cache
+        uses: actions/cache/restore@v4.2.4
+        with:
+          path: C:\chromium-tag-cache
+          key: chromium-tag-v1-${{ runner.os }}-${{ steps.chromium-pin.outputs.version }}
+
+      - name: Prepare Chromium tag cache
+        shell: pwsh
+        env:
+          CHROMIUM_VERSION: ${{ steps.chromium-pin.outputs.version }}
+        run: |
+          $ref = "refs/tags/$env:CHROMIUM_VERSION"
+          if (Test-Path -LiteralPath $env:WHISTER_CHROMIUM_TAG_CACHE) {
+            git --git-dir $env:WHISTER_CHROMIUM_TAG_CACHE cat-file -e "${ref}^{commit}" 2>$null
+            if ($LASTEXITCODE -eq 0) {
+              Write-Host "Using cached Chromium tag $ref."
+              exit 0
+            }
+            Write-Warning "Chromium tag cache does not contain $ref; fetching it again."
+            Remove-Item -LiteralPath $env:WHISTER_CHROMIUM_TAG_CACHE -Recurse -Force
+          }
+          Write-Host "Fetching Chromium tag $ref into the cache."
+          git init --bare $env:WHISTER_CHROMIUM_TAG_CACHE
+          if ($LASTEXITCODE -ne 0) { throw "Failed to initialize Chromium tag cache." }
+          git --git-dir $env:WHISTER_CHROMIUM_TAG_CACHE fetch --depth=1 --no-tags --progress https://chromium.googlesource.com/chromium/src.git "${ref}:${ref}"
+          if ($LASTEXITCODE -ne 0) { throw "Failed to fetch Chromium tag $ref." }
+
+      - name: Save Chromium tag cache
+        if: steps.chromium-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4.2.4
+        with:
+          path: C:\chromium-tag-cache
+          key: ${{ steps.chromium-cache.outputs.cache-primary-key }}
 
       - name: Run Whister build
         shell: pwsh

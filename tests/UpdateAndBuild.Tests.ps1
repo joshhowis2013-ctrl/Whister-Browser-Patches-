@@ -131,6 +131,22 @@ Describe "Chromium tag fetch" {
         git -C $checkout rev-parse --is-shallow-repository | Should -Be "true"
     }
 
+    It "fetches a missing tag from the cache without contacting origin" {
+        $cache = Join-Path $testRoot "cache"
+        git clone -q --bare --no-local --depth=1 --branch 1.0.0.0 $source $cache
+        git clone -q --no-local --depth=1 --no-tags $source $checkout
+        git -C $checkout remote remove origin
+        $previousCache = $env:WHISTER_CHROMIUM_TAG_CACHE
+        try {
+            $env:WHISTER_CHROMIUM_TAG_CACHE = $cache
+            Invoke-WhisterEnsureChromiumTag -ChromiumDir $checkout -ChromiumRef "refs/tags/1.0.0.0"
+            git -C $checkout cat-file -e "refs/tags/1.0.0.0^{commit}"
+            $LASTEXITCODE | Should -Be 0
+        } finally {
+            $env:WHISTER_CHROMIUM_TAG_CACHE = $previousCache
+        }
+    }
+
     It "does not make a full checkout shallow when fetching a missing tag" {
         git clone -q --no-local --no-tags $source $checkout
         Invoke-WhisterEnsureChromiumTag -ChromiumDir $checkout -ChromiumRef "refs/tags/1.0.0.0"

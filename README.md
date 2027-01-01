@@ -15,6 +15,8 @@ layout, patch and Chromium-bump steps, validation, and fork/rebrand notes.
 - **Build Whister Browser** is started manually from the **Actions** tab. Select
   `stable` or `beta`; it fetches Chromium on a Windows runner, applies the
   patches, builds the installer, and uploads it as a workflow artifact.
+  The pinned tag is cached between runs when Actions cache storage is available;
+  the initial Chromium checkout and dependency sync still run separately.
 - **Chromium version watcher** runs weekly and on demand. It compares the
   Chromium pins in `update_and_build.ps1` with current Chromium releases,
   checks the patch series, and opens a tracking issue. See
