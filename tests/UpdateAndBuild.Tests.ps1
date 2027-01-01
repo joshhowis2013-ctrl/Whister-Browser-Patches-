@@ -89,6 +89,26 @@ error: chrome/browser/ui/startup/infobar_utils.cc: patch does not apply
     }
 }
 
+Describe "Version-specific patch selection" {
+    BeforeAll {
+        $script:RepoRoot = Split-Path -Parent $PSScriptRoot
+        . (Join-Path $script:RepoRoot "patches/Get-WhisterPatchPath.ps1")
+    }
+
+    It "keeps the two Chromium 160 tags on separate override copies" {
+        $beta = Get-WhisterPatchPath -RepoRoot $script:RepoRoot -PatchName "degoogle_stock_settings.patch" -ChromiumRef "160.0.8171.0"
+        $stable = Get-WhisterPatchPath -RepoRoot $script:RepoRoot -PatchName "degoogle_stock_settings.patch" -ChromiumRef "refs/tags/160.0.8195.45"
+        $beta | Should -Be (Join-Path $script:RepoRoot "patches/160.0.8171.0/degoogle_stock_settings.patch")
+        $stable | Should -Be (Join-Path $script:RepoRoot "patches/160.0.8195.45/degoogle_stock_settings.patch")
+        $beta | Should -Not -Be $stable
+    }
+
+    It "selects the Chromium 161 override for the newer beta tag" {
+        $path = Get-WhisterPatchPath -RepoRoot $script:RepoRoot -PatchName "degoogle_missing_api_keys_infobar.patch" -ChromiumRef "161.0.8219.4"
+        $path | Should -Be (Join-Path $script:RepoRoot "patches/161.0.8219.4/degoogle_missing_api_keys_infobar.patch")
+    }
+}
+
 Describe "Patch rollback" {
     It "restores the pre-patch tree and removes only files created by the failed run" {
         $repo = Join-Path $TestDrive "chromium"
