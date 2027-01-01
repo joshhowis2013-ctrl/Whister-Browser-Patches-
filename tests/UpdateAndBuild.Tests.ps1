@@ -31,7 +31,7 @@ Describe "Whister build helpers" {
     It "retains the previous beta ref for migrating patched Chromium checkouts" {
         $text = Get-Content -LiteralPath $script:BuildScript -Raw
         $text | Should -Match 'refs/tags/160\.0\.8171\.0'
-        $text | Should -Match 'refs/tags/161\.0\.8219\.4'
+        $text | Should -Match ([regex]::Escape('refs/tags/161.0.8219.4'))
     }
 
     It "keeps the build patch order" {

@@ -1579,6 +1579,11 @@ def cmd_self_test(_: argparse.Namespace) -> int:
         except WatcherError as exc:
             assert "downgrade" in str(exc)
 
+        bump_version_pins(temp_root, {"beta": future})
+        tests_text = (temp_root / "tests/UpdateAndBuild.Tests.ps1").read_text(encoding="utf-8")
+        assert f"[regex]::Escape('refs/tags/{future}')" in tests_text
+        assert f"refs/tags/{current['beta']}" not in tests_text
+
     print("self-test passed")
     print(json.dumps(current, indent=2))
     return 0
