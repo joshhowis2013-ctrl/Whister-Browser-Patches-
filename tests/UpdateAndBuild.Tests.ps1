@@ -19,6 +19,15 @@ Describe "Whister build helpers" {
         $workflow | Should -Match '(?m)^    env:\r?\n      DEPOT_TOOLS_WIN_TOOLCHAIN: [''"]0[''"]\r?\n'
     }
 
+    It "prepares and validates Chromium's Windows toolchain before fetching sources" {
+        $workflow = Get-Content -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) ".github/workflows/build.yml") -Raw
+        $workflow | Should -Match '(?m)^\s+runs-on: windows-2025-vs2026\r?$'
+        $workflow | Should -Match '(?s)name: Prepare Windows build prerequisites.*?Microsoft\.VisualStudio\.Component\.Windows11SDK\.28000.*?name: Fetch Chromium source'
+        $workflow | Should -Match "sdkVersion = '10\.0\.28000\.0'"
+        $workflow | Should -Match 'Windows SDK \$sdkVersion is incomplete'
+        $workflow | Should -Match 'vs2026_install=\$vs'
+    }
+
     It "seeds the pinned tag into the Chromium checkout from the local cache" {
         $workflow = Get-Content -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) ".github/workflows/build.yml") -Raw
         $workflow | Should -Match '(?s)name: Prepare Chromium tag cache.*?name: Seed pinned Chromium tag into checkout.*?git -C C:\\chromium\\src fetch.*?\$env:WHISTER_CHROMIUM_TAG_CACHE'

@@ -19,7 +19,7 @@ permissions:
 jobs:
   build:
     name: Build ${{ inputs.channel }}
-    runs-on: windows-2022
+    runs-on: windows-2025-vs2026
     timeout-minutes: 360
     env:
       DEPOT_TOOLS_WIN_TOOLCHAIN: '0'
@@ -28,6 +28,44 @@ jobs:
     steps:
       - name: Check out patch repository
         uses: actions/checkout@v7
+
+      - name: Prepare Windows build prerequisites
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products '*' -version '[18.0,19.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 Microsoft.VisualStudio.Component.VC.ATLMFC -property installationPath
+          if ($LASTEXITCODE -ne 0 -or -not $vs) {
+            throw "Visual Studio 2026 with C++ tools and ATL/MFC is required."
+          }
+          "vs2026_install=$vs" >> $env:GITHUB_ENV
+          Write-Host "Using Visual Studio 2026 at $vs."
+
+          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10"
+          $sdkVersion = '10.0.28000.0'
+          $required = @(
+            "Include\$sdkVersion\um\Windows.h",
+            "Include\$sdkVersion\shared\sdkddkver.h",
+            "Include\$sdkVersion\ucrt\stdio.h",
+            "Lib\$sdkVersion\um\x86\kernel32.lib",
+            "Lib\$sdkVersion\um\x64\kernel32.lib",
+            "Lib\$sdkVersion\ucrt\x86\ucrt.lib",
+            "Lib\$sdkVersion\ucrt\x64\ucrt.lib"
+          )
+          $missing = @($required | Where-Object { -not (Test-Path -LiteralPath (Join-Path $kit $_) -PathType Leaf) })
+          if ($missing.Count -gt 0) {
+            Write-Host "Installing Windows SDK $sdkVersion; missing: $($missing -join ', ')"
+            $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vs_installer.exe"
+            $arguments = "modify --installPath `"$vs`" --add Microsoft.VisualStudio.Component.Windows11SDK.28000 --quiet --norestart --wait"
+            $process = Start-Process -FilePath $installer -ArgumentList $arguments -Wait -PassThru
+            if ($process.ExitCode -ne 0) {
+              throw "Windows SDK installation failed with exit code $($process.ExitCode)."
+            }
+          }
+          $missing = @($required | Where-Object { -not (Test-Path -LiteralPath (Join-Path $kit $_) -PathType Leaf) })
+          if ($missing.Count -gt 0) {
+            throw "Windows SDK $sdkVersion is incomplete at ${kit}: $($missing -join ', ')"
+          }
+          Write-Host "Windows SDK $sdkVersion headers and x86/x64 libraries are available."
 
       - name: Install depot_tools
         shell: pwsh

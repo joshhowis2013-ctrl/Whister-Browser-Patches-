@@ -31,6 +31,10 @@ layout, patch and Chromium-bump steps, validation, and fork/rebrand notes.
 Run the build script from PowerShell after fetching Chromium into
 `C:\chromium\src`:
 
+The current Chromium pins require Visual Studio 2026 with C++ and ATL/MFC,
+and Windows 11 SDK 10.0.28000.0 (10.0.28000.2270 or later). The Actions build
+checks these prerequisites and installs the SDK component if needed.
+
 ```powershell
 .\update_and_build.ps1 -Channel stable
 .\update_and_build.ps1 -Channel beta
