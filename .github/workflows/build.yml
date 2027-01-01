@@ -55,6 +55,7 @@ jobs:
         shell: pwsh
         working-directory: C:\
         run: |
+          Write-Host "The tag cache does not include the Chromium checkout or its dependencies."
           if (-not (Test-Path C:\chromium\src)) {
             New-Item -ItemType Directory -Path C:\chromium | Out-Null
             Set-Location C:\chromium
@@ -82,8 +83,10 @@ jobs:
         shell: pwsh
         env:
           CHROMIUM_VERSION: ${{ steps.chromium-pin.outputs.version }}
+          CACHE_HIT: ${{ steps.chromium-cache.outputs.cache-hit || 'false' }}
         run: |
           $ref = "refs/tags/$env:CHROMIUM_VERSION"
+          Write-Host "Chromium tag cache exact hit: $env:CACHE_HIT"
           if (Test-Path -LiteralPath $env:WHISTER_CHROMIUM_TAG_CACHE) {
             git --git-dir $env:WHISTER_CHROMIUM_TAG_CACHE cat-file -e "${ref}^{commit}" 2>$null
             if ($LASTEXITCODE -eq 0) {

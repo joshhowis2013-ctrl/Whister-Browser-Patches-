@@ -9,6 +9,11 @@ Describe "Whister build helpers" {
         $output | Should -Match '\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] sync checkpoint'
     }
 
+    It "requests verbose gclient sync output" {
+        $text = Get-Content -LiteralPath $script:BuildScript -Raw
+        $text | Should -Match '(?m)^\s*gclient sync [^\r\n]*--verbose'
+    }
+
     It "uses the installed Windows toolchain throughout the Actions build job" {
         $workflow = Get-Content -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) ".github/workflows/build.yml") -Raw
         $workflow | Should -Match '(?m)^    env:\r?\n      DEPOT_TOOLS_WIN_TOOLCHAIN: [''"]0[''"]\r?\n'
@@ -130,6 +135,17 @@ Describe "Chromium tag fetch" {
 
     It "skips fetching a tag that is already available" {
         git clone -q --no-local $source $checkout
+        git -C $checkout remote remove origin
+        $log = Invoke-WhisterEnsureChromiumTag -ChromiumDir $checkout -ChromiumRef "refs/tags/1.0.0.0" 6>&1 | Out-String
+        $log | Should -Match "already available; skipping git fetch"
+    }
+
+    It "skips network fetch after seeding the exact tag from the local cache" {
+        $cache = Join-Path $testRoot "cache"
+        git clone -q --bare --no-local --depth=1 --branch 1.0.0.0 $source $cache
+        git clone -q --no-local --depth=1 --no-tags $source $checkout
+        git -C $checkout fetch --no-tags --depth=1 $cache "refs/tags/1.0.0.0:refs/tags/1.0.0.0"
+        $LASTEXITCODE | Should -Be 0
         git -C $checkout remote remove origin
         $log = Invoke-WhisterEnsureChromiumTag -ChromiumDir $checkout -ChromiumRef "refs/tags/1.0.0.0" 6>&1 | Out-String
         $log | Should -Match "already available; skipping git fetch"

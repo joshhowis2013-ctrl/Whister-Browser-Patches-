@@ -825,9 +825,9 @@ try {
             Write-WhisterLog "Chromium checkout is at $($checkedOutCommit.Trim())."
             Push-Location $ChromiumSrcDir
             try {
-                Write-WhisterLog "Running gclient sync; dependency synchronization can take several minutes."
+                Write-WhisterLog "Running gclient sync with verbose output; dependency synchronization can take several minutes."
                 Invoke-WhisterNetworkStep -Name "gclient sync" -Action {
-                    gclient sync --with_branch_heads --with_tags --jobs=4 --force --no-history
+                    gclient sync --with_branch_heads --with_tags --jobs=4 --force --no-history --verbose
                 }
             } finally {
                 Pop-Location
