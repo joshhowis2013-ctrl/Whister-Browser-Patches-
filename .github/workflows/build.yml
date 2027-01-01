@@ -55,7 +55,7 @@ jobs:
           if ($missing.Count -gt 0) {
             Write-Host "Installing Windows SDK $sdkVersion; missing: $($missing -join ', ')"
             $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vs_installer.exe"
-            $arguments = "modify --installPath `"$vs`" --add Microsoft.VisualStudio.Component.Windows11SDK.28000 --quiet --norestart --wait"
+            $arguments = "modify --installPath `"$vs`" --add Microsoft.VisualStudio.Component.Windows11SDK.28000 --quiet --norestart"
             $process = Start-Process -FilePath $installer -ArgumentList $arguments -Wait -PassThru
             if ($process.ExitCode -ne 0) {
               throw "Windows SDK installation failed with exit code $($process.ExitCode)."
