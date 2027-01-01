@@ -15,6 +15,8 @@ layout, patch and Chromium-bump steps, validation, and fork/rebrand notes.
 - **Build Whister Browser** is started manually from the **Actions** tab. Select
   `stable` or `beta`; it fetches Chromium on a Windows runner, applies the
   patches, builds the installer, and uploads it as a workflow artifact.
+  The pinned tag is cached between runs when Actions cache storage is available;
+  the initial Chromium checkout and dependency sync still run separately.
 - **Chromium version watcher** runs weekly and on demand. It compares the
   Chromium pins in `update_and_build.ps1` with current Chromium releases,
   checks the patch series, and opens a tracking issue. See
@@ -28,6 +30,10 @@ layout, patch and Chromium-bump steps, validation, and fork/rebrand notes.
 
 Run the build script from PowerShell after fetching Chromium into
 `C:\chromium\src`:
+
+The current Chromium pins require Visual Studio 2026 with C++ and ATL/MFC,
+and Windows 11 SDK 10.0.28000.0 (10.0.28000.2270 or later). The Actions build
+checks these prerequisites and installs the SDK component if needed.
 
 ```powershell
 .\update_and_build.ps1 -Channel stable
@@ -43,6 +49,10 @@ A failed patch restores the checkout to its pre-patch state. A successful build
 keeps `out\StableRelease` or `out\BetaRelease` so packaging and the next
 incremental build still work. Use `-NoCleanup` to leave a failed patch in place,
 and `-DeepClean` to remove `obj` and `gen` after a successful build.
+
+The Actions build caches only the pinned Chromium tag, not the full checkout or
+its dependencies. A fresh runner still fetches Chromium and runs `gclient sync`.
+Sync uses verbose output, although individual operations can be quiet.
 
 If the Chromium checkout still has changes from an older Whister build and no
 state file, the script recognizes those patch and overlay files and resets only

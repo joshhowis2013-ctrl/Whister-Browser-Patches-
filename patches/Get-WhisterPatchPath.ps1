@@ -1,6 +1,6 @@
 # Resolve a shared Whister patch to the copy that matches the Chromium target.
 # patches/common holds the Chromium main versions. A directory named for a
-# Chromium tag, such as patches/160.0.8171.0, overrides a patch of the same name.
+# Chromium tag, such as patches/161.0.8219.4, overrides a patch of the same name.
 
 function Get-WhisterPatchPath {
     param(

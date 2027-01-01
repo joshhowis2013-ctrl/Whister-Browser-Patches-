@@ -9,8 +9,8 @@
     A successful build keeps incremental outputs and the files packaging needs.
 
 .PARAMETER Channel
-    stable builds Chromium 158.0.8127.37 into out\StableRelease.
-    beta builds Chromium 160.0.8171.0 into out\BetaRelease.
+    stable builds Chromium 160.0.8195.45 into out\StableRelease.
+    beta builds Chromium 161.0.8219.4 into out\BetaRelease.
 
 .PARAMETER UseStockNewTab
     Leave Chromium's new-tab page in place and skip whister_new_tab.patch.
@@ -386,6 +386,11 @@ function Get-WhisterStaleLogs {
     return @($logs | Select-Object -Skip $Retention)
 }
 
+function Write-WhisterLog {
+    param([Parameter(Mandatory = $true)][string]$Message)
+    Write-Host "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] $Message"
+}
+
 function Invoke-WhisterNetworkStep {
     param(
         [Parameter(Mandatory = $true)]
@@ -396,16 +401,59 @@ function Invoke-WhisterNetworkStep {
     )
 
     for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
+        $stepStarted = Get-Date
+        Write-WhisterLog "Starting $Name (attempt $attempt of $Attempts)."
         & $Action
         if ($LASTEXITCODE -eq 0) {
+            Write-WhisterLog "Completed $Name in $((Get-Date) - $stepStarted)."
             return
         }
+        Write-WhisterLog "$Name failed with exit code $LASTEXITCODE."
         if ($attempt -lt $Attempts) {
             Write-Host "$Name failed with exit code $LASTEXITCODE. Retrying ($attempt/$Attempts)..." -ForegroundColor Yellow
             Start-Sleep -Seconds (5 * $attempt)
         }
     }
     throw "$Name failed with exit code $LASTEXITCODE after $Attempts attempts."
+}
+
+function Invoke-WhisterEnsureChromiumTag {
+    param(
+        [Parameter(Mandatory = $true)][string]$ChromiumDir,
+        [Parameter(Mandatory = $true)][string]$ChromiumRef
+    )
+
+    Write-WhisterLog "Checking whether $ChromiumRef is already available."
+    git -C $ChromiumDir cat-file -e "${ChromiumRef}^{commit}" 2>$null
+    if ($LASTEXITCODE -eq 0) {
+        Write-WhisterLog "$ChromiumRef is already available; skipping git fetch."
+        return
+    }
+
+    $shallow = git -C $ChromiumDir rev-parse --is-shallow-repository
+    Assert-LastExitCode "git rev-parse --is-shallow-repository"
+    $fetchArgs = @("--no-tags", "--progress")
+    $fetchSource = "origin"
+    if ($shallow -eq "true" -and
+        -not [string]::IsNullOrWhiteSpace($env:WHISTER_CHROMIUM_TAG_CACHE) -and
+        (Test-Path -LiteralPath $env:WHISTER_CHROMIUM_TAG_CACHE)) {
+        git --git-dir $env:WHISTER_CHROMIUM_TAG_CACHE cat-file -e "${ChromiumRef}^{commit}" 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            $fetchSource = $env:WHISTER_CHROMIUM_TAG_CACHE
+            Write-WhisterLog "Using the cached $ChromiumRef."
+        } else {
+            Write-WhisterLog "Cached tag is unavailable; fetching from origin."
+        }
+    }
+    if ($shallow -eq "true") {
+        $fetchArgs += "--depth=1"
+        Write-WhisterLog "Fetching the missing tag with depth 1 in the shallow checkout."
+    } else {
+        Write-WhisterLog "Ignoring the shallow tag cache for this full checkout; fetching from origin."
+    }
+    Invoke-WhisterNetworkStep -Name "git fetch of $ChromiumRef" -Action {
+        git -C $ChromiumDir fetch @fetchArgs $fetchSource "${ChromiumRef}:${ChromiumRef}"
+    }
 }
 
 function Get-WhisterNewerChromiumWarning {
@@ -585,9 +633,10 @@ if (-not $DryRun) {
 function Write-WhisterStage {
     param([string]$Name, [scriptblock]$Action)
     $started = Get-Date
-    Write-Host ">>> $Name" -ForegroundColor Cyan
+    Write-WhisterLog ">>> $Name started."
     & $Action
     $stageTimes[$Name] = ((Get-Date) - $started).ToString()
+    Write-WhisterLog "<<< $Name completed in $($stageTimes[$Name])."
 }
 
 try {
@@ -596,11 +645,11 @@ try {
     }
 
     if ($Channel -eq "stable") {
-        $TargetChromiumVersion = "refs/tags/158.0.8127.37"
+        $TargetChromiumVersion = "refs/tags/160.0.8195.45"
         $BuildOutPath = "out\StableRelease"
         $ConfigFile = "$MyRepoDir\config\stable_args.gn"
     } else {
-        $TargetChromiumVersion = "refs/tags/160.0.8171.0"
+        $TargetChromiumVersion = "refs/tags/161.0.8219.4"
         $BuildOutPath = "out\BetaRelease"
         $ConfigFile = "$MyRepoDir\config\beta_args.gn"
     }
@@ -722,12 +771,13 @@ try {
 
     if ((Test-WhisterStageEnabled -Stage "Sync" -FromStage $startStage) -and -not $skipSync) {
         Write-WhisterStage -Name "Sync" -Action {
+            Write-WhisterLog "Checking Chromium checkout state."
             $dirty = @(git -C $ChromiumSrcDir status --porcelain)
             Assert-LastExitCode "git status"
             $recorded = $state -and $state.patchesApplied -and $state.commit -eq (git -C $ChromiumSrcDir rev-parse HEAD).Trim()
             if ($dirty -and -not $recorded) {
                 $migrationPatchPaths = @($patchPaths)
-                foreach ($otherRef in @("refs/tags/158.0.8127.37", "refs/tags/160.0.8171.0")) {
+                foreach ($otherRef in @("refs/tags/158.0.8127.37", "refs/tags/160.0.8195.45", "refs/tags/160.0.8171.0", "refs/tags/161.0.8219.4")) {
                     foreach ($PatchName in $EnabledCommonPatchNames) {
                         $otherPath = Get-WhisterPatchPath -RepoRoot $MyRepoDir -PatchName $PatchName -ChromiumRef $otherRef
                         if (Test-Path -LiteralPath $otherPath) {
@@ -766,15 +816,18 @@ try {
                 git -C $ChromiumSrcDir reset --hard HEAD
                 Assert-LastExitCode "git reset of the recorded Whister patch state"
             }
-            Invoke-WhisterNetworkStep -Name "git fetch of $TargetChromiumVersion" -Action {
-                git -C $ChromiumSrcDir fetch origin "$TargetChromiumVersion`:$TargetChromiumVersion" --no-tags
-            }
+            Invoke-WhisterEnsureChromiumTag -ChromiumDir $ChromiumSrcDir -ChromiumRef $TargetChromiumVersion
+            Write-WhisterLog "Checking out $TargetChromiumVersion."
             git -C $ChromiumSrcDir checkout $TargetChromiumVersion
             Assert-LastExitCode "git checkout of $TargetChromiumVersion"
+            $checkedOutCommit = git -C $ChromiumSrcDir rev-parse HEAD
+            Assert-LastExitCode "git rev-parse HEAD"
+            Write-WhisterLog "Chromium checkout is at $($checkedOutCommit.Trim())."
             Push-Location $ChromiumSrcDir
             try {
+                Write-WhisterLog "Running gclient sync with verbose output; dependency synchronization can take several minutes."
                 Invoke-WhisterNetworkStep -Name "gclient sync" -Action {
-                    gclient sync --with_branch_heads --with_tags --jobs=4 --force --no-history
+                    gclient sync --with_branch_heads --with_tags --jobs=4 --force --no-history --verbose
                 }
             } finally {
                 Pop-Location
