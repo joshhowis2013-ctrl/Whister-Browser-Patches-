@@ -120,3 +120,6 @@ python3 scripts/validate_whister_filters.py
 ```
 
 `detect` and `sync` contact GitHub and the uAssets host. `self-test` does not.
+They send `GH_TOKEN` or `GITHUB_TOKEN`, when set, with GitHub API requests.
+The workflow sets it because anonymous requests from hosted runners can hit the
+rate limit and fail with 403.

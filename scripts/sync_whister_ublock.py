@@ -105,7 +105,7 @@ def fail(message: str) -> None:
     raise SyncError(message)
 
 
-def http_json(url: str) -> Any:
+def github_api_request(url: str) -> urllib.request.Request:
     request = urllib.request.Request(
         url,
         headers={
@@ -113,6 +113,15 @@ def http_json(url: str) -> Any:
             "User-Agent": USER_AGENT,
         },
     )
+    # Anonymous API calls share a low rate limit per runner IP and fail with 403.
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if token and url.startswith("https://api.github.com/"):
+        request.add_unredirected_header("Authorization", " ".join(("Bearer", token)))
+    return request
+
+
+def http_json(url: str) -> Any:
+    request = github_api_request(url)
     try:
         with urllib.request.urlopen(request, timeout=45) as response:
             return json.loads(response.read().decode("utf-8"))
@@ -741,6 +750,22 @@ def self_test() -> None:
         pass
     else:
         fail("self-test accepted an unsafe include")
+
+    original_token = os.environ.get("GH_TOKEN")
+    try:
+        os.environ["GH_TOKEN"] = "self-test-token"
+        api = github_api_request(f"{UPSTREAM_API}/releases")
+        if api.get_header("Authorization") != " ".join(("Bearer", "self-test-token")):
+            fail("self-test GitHub API request was not authenticated")
+        if "Authorization" in api.headers:
+            fail("self-test token would follow a redirect")
+        if github_api_request(UASSETS_FILTERS).get_header("Authorization"):
+            fail("self-test sent the token to another host")
+    finally:
+        if original_token is None:
+            del os.environ["GH_TOKEN"]
+        else:
+            os.environ["GH_TOKEN"] = original_token
 
     if extension_id_from_key(WHISTER_KEY) != EXPECTED_EXTENSION_ID:
         fail("self-test extension ID mismatch")

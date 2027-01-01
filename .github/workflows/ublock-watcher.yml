@@ -170,6 +170,8 @@ jobs:
 
       - name: Detect needed updates
         id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           python3 scripts/sync_whister_ublock.py detect --output ublock-watcher-detect.json
@@ -193,6 +195,8 @@ jobs:
 
       - name: Apply updates in the working tree
         if: steps.detect.outputs.needs_update == 'true' && steps.mode.outputs.dry_run != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           python3 scripts/sync_whister_ublock.py sync --output ublock-watcher-sync.json
