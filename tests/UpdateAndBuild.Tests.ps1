@@ -4,6 +4,11 @@ BeforeAll {
 }
 
 Describe "Whister build helpers" {
+    It "writes timestamped build progress messages" {
+        $output = Write-WhisterLog -Message "sync checkpoint" 6>&1 | Out-String
+        $output | Should -Match '\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] sync checkpoint'
+    }
+
     It "uses the installed Windows toolchain throughout the Actions build job" {
         $workflow = Get-Content -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) ".github/workflows/build.yml") -Raw
         $workflow | Should -Match '(?m)^    env:\r?\n      DEPOT_TOOLS_WIN_TOOLCHAIN: [''"]0[''"]\r?\n'

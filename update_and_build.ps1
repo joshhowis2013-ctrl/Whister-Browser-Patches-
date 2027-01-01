@@ -386,6 +386,11 @@ function Get-WhisterStaleLogs {
     return @($logs | Select-Object -Skip $Retention)
 }
 
+function Write-WhisterLog {
+    param([Parameter(Mandatory = $true)][string]$Message)
+    Write-Host "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] $Message"
+}
+
 function Invoke-WhisterNetworkStep {
     param(
         [Parameter(Mandatory = $true)]
@@ -396,10 +401,14 @@ function Invoke-WhisterNetworkStep {
     )
 
     for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
+        $stepStarted = Get-Date
+        Write-WhisterLog "Starting $Name (attempt $attempt of $Attempts)."
         & $Action
         if ($LASTEXITCODE -eq 0) {
+            Write-WhisterLog "Completed $Name in $((Get-Date) - $stepStarted)."
             return
         }
+        Write-WhisterLog "$Name failed with exit code $LASTEXITCODE."
         if ($attempt -lt $Attempts) {
             Write-Host "$Name failed with exit code $LASTEXITCODE. Retrying ($attempt/$Attempts)..." -ForegroundColor Yellow
             Start-Sleep -Seconds (5 * $attempt)
@@ -585,9 +594,10 @@ if (-not $DryRun) {
 function Write-WhisterStage {
     param([string]$Name, [scriptblock]$Action)
     $started = Get-Date
-    Write-Host ">>> $Name" -ForegroundColor Cyan
+    Write-WhisterLog ">>> $Name started."
     & $Action
     $stageTimes[$Name] = ((Get-Date) - $started).ToString()
+    Write-WhisterLog "<<< $Name completed in $($stageTimes[$Name])."
 }
 
 try {
@@ -722,6 +732,7 @@ try {
 
     if ((Test-WhisterStageEnabled -Stage "Sync" -FromStage $startStage) -and -not $skipSync) {
         Write-WhisterStage -Name "Sync" -Action {
+            Write-WhisterLog "Checking Chromium checkout state."
             $dirty = @(git -C $ChromiumSrcDir status --porcelain)
             Assert-LastExitCode "git status"
             $recorded = $state -and $state.patchesApplied -and $state.commit -eq (git -C $ChromiumSrcDir rev-parse HEAD).Trim()
@@ -769,10 +780,12 @@ try {
             Invoke-WhisterNetworkStep -Name "git fetch of $TargetChromiumVersion" -Action {
                 git -C $ChromiumSrcDir fetch origin "$TargetChromiumVersion`:$TargetChromiumVersion" --no-tags
             }
+            Write-WhisterLog "Checking out $TargetChromiumVersion."
             git -C $ChromiumSrcDir checkout $TargetChromiumVersion
             Assert-LastExitCode "git checkout of $TargetChromiumVersion"
             Push-Location $ChromiumSrcDir
             try {
+                Write-WhisterLog "Running gclient sync; dependency synchronization can take several minutes."
                 Invoke-WhisterNetworkStep -Name "gclient sync" -Action {
                     gclient sync --with_branch_heads --with_tags --jobs=4 --force --no-history
                 }
