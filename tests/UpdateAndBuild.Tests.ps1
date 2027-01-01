@@ -8,7 +8,7 @@ Describe "Whister build helpers" {
         $text = Get-Content -LiteralPath $script:BuildScript -Raw
         $pins = [regex]::Matches($text, '\$TargetChromiumVersion = "refs/tags/(?<version>\d+\.\d+\.\d+\.\d+)"')
         $pins.Count | Should -Be 2
-        $pins[0].Groups["version"].Value | Should -Be "158.0.8127.37"
+        $pins[0].Groups["version"].Value | Should -Be "160.0.8195.45"
         $pins[1].Groups["version"].Value | Should -Be "160.0.8171.0"
     }
 

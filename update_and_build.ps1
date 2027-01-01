@@ -9,7 +9,7 @@
     A successful build keeps incremental outputs and the files packaging needs.
 
 .PARAMETER Channel
-    stable builds Chromium 158.0.8127.37 into out\StableRelease.
+    stable builds Chromium 160.0.8195.45 into out\StableRelease.
     beta builds Chromium 160.0.8171.0 into out\BetaRelease.
 
 .PARAMETER UseStockNewTab
@@ -596,7 +596,7 @@ try {
     }
 
     if ($Channel -eq "stable") {
-        $TargetChromiumVersion = "refs/tags/158.0.8127.37"
+        $TargetChromiumVersion = "refs/tags/160.0.8195.45"
         $BuildOutPath = "out\StableRelease"
         $ConfigFile = "$MyRepoDir\config\stable_args.gn"
     } else {
@@ -727,7 +727,7 @@ try {
             $recorded = $state -and $state.patchesApplied -and $state.commit -eq (git -C $ChromiumSrcDir rev-parse HEAD).Trim()
             if ($dirty -and -not $recorded) {
                 $migrationPatchPaths = @($patchPaths)
-                foreach ($otherRef in @("refs/tags/158.0.8127.37", "refs/tags/160.0.8171.0")) {
+                foreach ($otherRef in @("refs/tags/160.0.8195.45", "refs/tags/160.0.8171.0")) {
                     foreach ($PatchName in $EnabledCommonPatchNames) {
                         $otherPath = Get-WhisterPatchPath -RepoRoot $MyRepoDir -PatchName $PatchName -ChromiumRef $otherRef
                         if (Test-Path -LiteralPath $otherPath) {

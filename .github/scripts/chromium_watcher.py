@@ -1555,21 +1555,23 @@ def cmd_self_test(_: argparse.Namespace) -> int:
             destination = temp_root / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(root / relative, destination)
+        # Newer than any real pin, so this still bumps after the pins move.
+        future = "999.0.0.0"
         before_validate = (temp_root / ".github/workflows/validate.yml").read_text(encoding="utf-8")
-        changed_paths = bump_version_pins(temp_root, {"stable": "160.0.8195.45"})
+        changed_paths = bump_version_pins(temp_root, {"stable": future})
         assert "update_and_build.ps1" in changed_paths
         assert "tests/UpdateAndBuild.Tests.ps1" in changed_paths
         assert ".github/workflows/check-patches.yml" in changed_paths
         bumped = read_current_versions(temp_root)
-        assert bumped["stable"] == "160.0.8195.45"
+        assert bumped["stable"] == future
         assert bumped["beta"] == current["beta"]
         build_text = (temp_root / "update_and_build.ps1").read_text(encoding="utf-8")
         assert current["stable"] not in build_text
-        assert "160.0.8195.45" in build_text
+        assert future in build_text
         checks_text = (temp_root / ".github/workflows/check-patches.yml").read_text(encoding="utf-8")
         assert f"patches/{current['stable']}/**" in checks_text
-        assert "patches/160.0.8195.45/**" in checks_text
-        assert "- '160.0.8195.45'" in checks_text
+        assert f"patches/{future}/**" in checks_text
+        assert f"- '{future}'" in checks_text
         assert (temp_root / ".github/workflows/validate.yml").read_text(encoding="utf-8") == before_validate
         try:
             bump_version_pins(temp_root, {"stable": current["stable"]})

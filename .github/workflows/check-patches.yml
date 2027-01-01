@@ -8,6 +8,7 @@ on:
       - 'patches/common/**'
       - 'patches/160.0.8171.0/**'
       - 'patches/158.0.8127.37/**'
+      - 'patches/160.0.8195.45/**'
       - 'patches/Get-WhisterPatchPath.ps1'
       - '.github/workflows/check-patches.yml'
       - '.github/scripts/check-chromium-patches.ps1'
@@ -16,6 +17,7 @@ on:
       - 'patches/common/**'
       - 'patches/160.0.8171.0/**'
       - 'patches/158.0.8127.37/**'
+      - 'patches/160.0.8195.45/**'
       - 'patches/Get-WhisterPatchPath.ps1'
       - '.github/workflows/check-patches.yml'
       - '.github/scripts/check-chromium-patches.ps1'
@@ -38,7 +40,7 @@ jobs:
         chromium_ref:
           - ${{ github.event.inputs.chromium_ref || 'main' }}
           - '160.0.8171.0'
-          - '158.0.8127.37'
+          - '160.0.8195.45'
     env:
       CHROMIUM_REF: ${{ matrix.chromium_ref }}
     steps:
