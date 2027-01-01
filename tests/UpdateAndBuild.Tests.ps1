@@ -26,6 +26,8 @@ Describe "Whister build helpers" {
         $workflow | Should -Match "sdkVersion = '10\.0\.28000\.0'"
         $workflow | Should -Match 'Windows SDK \$sdkVersion is incomplete'
         $workflow | Should -Match 'vs2026_install=\$vs'
+        $workflow | Should -Match 'Installer\\setup\.exe'
+        $workflow | Should -Not -Match 'Installer\\vs_installer\.exe'
         $workflow | Should -Not -Match '(?m)^\s*\$arguments = "modify [^\r\n]*--wait'
         $workflow | Should -Match '(?m)^\s*\$process = Start-Process -FilePath \$installer -ArgumentList \$arguments -Wait -PassThru'
     }
