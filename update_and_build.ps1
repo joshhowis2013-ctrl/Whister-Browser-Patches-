@@ -417,6 +417,33 @@ function Invoke-WhisterNetworkStep {
     throw "$Name failed with exit code $LASTEXITCODE after $Attempts attempts."
 }
 
+function Invoke-WhisterEnsureChromiumTag {
+    param(
+        [Parameter(Mandatory = $true)][string]$ChromiumDir,
+        [Parameter(Mandatory = $true)][string]$ChromiumRef
+    )
+
+    Write-WhisterLog "Checking whether $ChromiumRef is already available."
+    git -C $ChromiumDir cat-file -e "${ChromiumRef}^{commit}" 2>$null
+    if ($LASTEXITCODE -eq 0) {
+        Write-WhisterLog "$ChromiumRef is already available; skipping git fetch."
+        return
+    }
+
+    $shallow = git -C $ChromiumDir rev-parse --is-shallow-repository
+    Assert-LastExitCode "git rev-parse --is-shallow-repository"
+    $fetchArgs = @("--no-tags", "--progress")
+    if ($shallow -eq "true") {
+        $fetchArgs += "--depth=1"
+        Write-WhisterLog "Fetching the missing tag with depth 1 in the shallow checkout."
+    } else {
+        Write-WhisterLog "Fetching the missing tag without changing the full checkout's history."
+    }
+    Invoke-WhisterNetworkStep -Name "git fetch of $ChromiumRef" -Action {
+        git -C $ChromiumDir fetch @fetchArgs origin "${ChromiumRef}:${ChromiumRef}"
+    }
+}
+
 function Get-WhisterNewerChromiumWarning {
     param(
         [string]$Channel,
@@ -777,12 +804,13 @@ try {
                 git -C $ChromiumSrcDir reset --hard HEAD
                 Assert-LastExitCode "git reset of the recorded Whister patch state"
             }
-            Invoke-WhisterNetworkStep -Name "git fetch of $TargetChromiumVersion" -Action {
-                git -C $ChromiumSrcDir fetch origin "$TargetChromiumVersion`:$TargetChromiumVersion" --no-tags
-            }
+            Invoke-WhisterEnsureChromiumTag -ChromiumDir $ChromiumSrcDir -ChromiumRef $TargetChromiumVersion
             Write-WhisterLog "Checking out $TargetChromiumVersion."
             git -C $ChromiumSrcDir checkout $TargetChromiumVersion
             Assert-LastExitCode "git checkout of $TargetChromiumVersion"
+            $checkedOutCommit = git -C $ChromiumSrcDir rev-parse HEAD
+            Assert-LastExitCode "git rev-parse HEAD"
+            Write-WhisterLog "Chromium checkout is at $($checkedOutCommit.Trim())."
             Push-Location $ChromiumSrcDir
             try {
                 Write-WhisterLog "Running gclient sync; dependency synchronization can take several minutes."

@@ -99,6 +99,47 @@ error: chrome/browser/ui/startup/infobar_utils.cc: patch does not apply
     }
 }
 
+Describe "Chromium tag fetch" {
+    BeforeEach {
+        $testRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString())
+        $source = Join-Path $testRoot "source"
+        $checkout = Join-Path $testRoot "checkout"
+        New-Item -ItemType Directory -Path $testRoot | Out-Null
+        git init -q $source
+        git -C $source config user.email "test@example.com"
+        git -C $source config user.name "Test"
+        Set-Content -LiteralPath (Join-Path $source "file.txt") -Value "first"
+        git -C $source add file.txt
+        git -C $source commit -qm "first"
+        git -C $source tag 1.0.0.0
+        Set-Content -LiteralPath (Join-Path $source "file.txt") -Value "second"
+        git -C $source commit -qam "second"
+    }
+
+    It "skips fetching a tag that is already available" {
+        git clone -q --no-local $source $checkout
+        git -C $checkout remote remove origin
+        $log = Invoke-WhisterEnsureChromiumTag -ChromiumDir $checkout -ChromiumRef "refs/tags/1.0.0.0" 6>&1 | Out-String
+        $log | Should -Match "already available; skipping git fetch"
+    }
+
+    It "fetches a missing tag without unshallowing the checkout" {
+        git clone -q --no-local --depth=1 --no-tags $source $checkout
+        Invoke-WhisterEnsureChromiumTag -ChromiumDir $checkout -ChromiumRef "refs/tags/1.0.0.0"
+        git -C $checkout cat-file -e "refs/tags/1.0.0.0^{commit}"
+        $LASTEXITCODE | Should -Be 0
+        git -C $checkout rev-parse --is-shallow-repository | Should -Be "true"
+    }
+
+    It "does not make a full checkout shallow when fetching a missing tag" {
+        git clone -q --no-local --no-tags $source $checkout
+        Invoke-WhisterEnsureChromiumTag -ChromiumDir $checkout -ChromiumRef "refs/tags/1.0.0.0"
+        git -C $checkout cat-file -e "refs/tags/1.0.0.0^{commit}"
+        $LASTEXITCODE | Should -Be 0
+        git -C $checkout rev-parse --is-shallow-repository | Should -Be "false"
+    }
+}
+
 Describe "Patch rollback" {
     It "restores the pre-patch tree and removes only files created by the failed run" {
         $repo = Join-Path $TestDrive "chromium"
